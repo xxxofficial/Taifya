@@ -24,3 +24,5 @@ tests/coverage-report/
 
 # Sandbox directory
 sandbox/
+# macOS system files
+.DS_Store
