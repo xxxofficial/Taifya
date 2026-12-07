@@ -156,39 +156,54 @@ in (оператор принадлежности элемента к масси
 Допускаются только программы, которые сводятся к нетерминалу `program`.
 
 ```ebnf
-program = { class_declaration } end_of_file ;
+program = { class_declaration | function_declaration } main_function end_of_file ;
 
 (* Объявления (declarations): *)
 
 class_declaration = "class" identifier [ "extends" identifier ] "{" { class_member } "}" ;
 
-class_member = field_declaration | method_declaration | maz_method_declaration ;
+class_member = field_declaration | method_declaration ;
 
-field_declaration = type identifier ";" ;
+field_declaration = access_modifier parameter_declaration ;
 
-method_declaration = "public" ( type | "void" ) identifier "(" { parameter_declaration } ")" block ;
+method_declaration = access_modifier function_declaration ;
 
-maz_method_declaration = "public" "static" "void" "maz" "(" "String" "[" "]" identifier ")" [ "throws" "Exception" ] block ;
+access_modifier = "public" | "private" ;
+
+function_declaration = "func" identifier "(" { parameter_declaration } ")" "->" ( type | "void" ) block ;
 
 parameter_declaration = type identifier ;
+
+main_function = "func" main_function_identifier "("  ")" "->" main_function_return_type block ;
+
+main_function_identifier = "maz" ;
+
+main_function_return_type = "int" ;
 
 (* Инструкции (statements): *)
 
 block = { ( statement | variable_declaration ) } ;
 
-variable_declaration = type identifier "=" expression ";" ;
+variable_declaration = parameter_declaration "=" expression ;
 
-statement = block | empty_statement | expression_statement | return_statement | if_statement | while_statement ;
+statement = block | empty_statement | expression_statement | return_statement | 
+            if_statement | while_statement | for_statement ;
 
-empty_statement = ";" ;
+empty_statement = ;
 
-expression_statement = expression ";" ;
+expression_statement = expression ;
 
-return_statement = "return" [ expression ] ";" ;
+return_statement = "return" [ expression ] ;
 
-if_statement = "if" "(" expression ")" statement [ "else" statement ] ;
+if_statement = "if" "(" expression ")" statement [ "if else" statement ] [ "else" statement ] ;
 
 while_statement = "while" "(" expression ")" statement ;
+
+for_statement = "for" "(" for_variable_declaration "," expression "," expression ")" statement;
+
+for_variable_declaration = for_parameter_declaration "=" expression ;
+
+for_parameter_declaration = "int" identifier
 
 (* Выражения (expressions): *)
 
@@ -234,19 +249,33 @@ index_access_expression = primary_expression "[" expression "]" ;
 
 variable_access_expression = identifier ;
 
-new_expression = "new" identifier "(" ")"
-    | "new" "int" "[" expression "]" ;
+new_expression = "new" identifier
+    | "new" type "[" expression "]" ;
 
 (* Прочие символы *)
 
 type = "int"
     | "boolean"
-    | identifier
-    | "int" "[" "]" ;
+    | "string";
 
-end_of_file = ? признак конца файла ? ;
+end_of_file = ? end of input ? ;
 
-identifier = ? определён в лексике ? ;
+identifier = latin_letter | identifier digit | identifier latin_letter | identifier "_" ;
 
-integer_literal = ? определён в лексике ? ;
+integer_literal = not_null_digit { digit } | null_digit ;
+
+string_literal = '"' , { string_character | escape_sequence } , '"' ;
+
+string_character = ? any character except '"', '\' ? ;
+
+escape_sequence  = '\' , ( 't' | 'n' | 'r' | 'f' | 'a' | '"' | "'" | '\' | '0' ) ;
+
+letter = latin_letter | cyrillic_letter ;
+latin_letter = latin_upper_case_letter | latin_lower_case_letter ;
+latin_upper_case_letter = "A" - "Z" ;
+latin_lower_case_letter = "a" - "z" ;
+
+digit = null_digit | not_null_digit ;
+null_digit = "0" ;
+not_null_digit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 ```
