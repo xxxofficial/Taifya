@@ -15,8 +15,8 @@ AshLang — язык программирования, разработанны�
 1. В отличие от C#, наш язык в качестве точки входа использует функцию func maz() -> int, которая возвращает 0 в случае 
    успешного завершения программы, и ненулевое значение при возникновении ошибки выполнения
 2. Несмотря на схожесть языка AshLang и C#, мы добавили использование ключевого слова func для
-   объявления функций, вместо класического типа слева.
-3. Так же добавили запись возвращаемого типа функции через стречоку - "->", что по нашему мнению упростит
+   объявления функций, вместо классического типа слева.
+3. Также добавили запись возвращаемого типа функции через стрелочку - "->", что по нашему мнению упростит
    восприятие.
 4. В отличие от C#, множество модификаторов доступа урезано до 2 членов - public и private.
 
@@ -26,7 +26,7 @@ AshLang — язык программирования, разработанны�
 
 ```C#
 func add(int a, int b) -> int {
-    return a + b
+    return a + b;
 }
 
 func maz() -> int {
@@ -35,14 +35,14 @@ func maz() -> int {
     int result = add(x, y);
 
     print(result);
-    return 0
+    return 0;
 }
 ```
 
 ### Пример программы на AshLang, реализующего класс Worker
 
 ```C#
-public class Worker {
+class Worker {
     public func SetWork(string newWork) -> void {
         if (newWork in m_masteredWorkTypes) {
             m_currentWork = newWork;
@@ -141,6 +141,7 @@ return (возврат значения из функции)
 null (специальная нуль-ссылка)
 new (создание экземпляра класса)
 in (оператор принадлежности элемента к массиву)
+this (ссылка на текущий экземпляр класса)
 
 ### Список лексемов
 
@@ -164,13 +165,15 @@ class_declaration = "class" identifier [ "extends" identifier ] "{" { class_memb
 
 class_member = field_declaration | method_declaration ;
 
-field_declaration = access_modifier parameter_declaration ;
+field_declaration = access_modifier parameter_declaration ";" ;
 
 method_declaration = access_modifier function_declaration ;
 
 access_modifier = "public" | "private" ;
 
-function_declaration = "func" identifier "(" { parameter_declaration } ")" "->" ( type | "void" ) block ;
+function_declaration = "func" identifier "(" [ parameter_list ] ")" "->" ( type | "void" ) block ;
+
+parameter_list = parameter_declaration { "," parameter_declaration } ;
 
 parameter_declaration = type identifier ;
 
@@ -184,18 +187,18 @@ main_function_return_type = "int" ;
 
 block = { ( statement | variable_declaration ) } ;
 
-variable_declaration = parameter_declaration "=" expression ;
+variable_declaration = parameter_declaration [ "=" expression ] ";" ;
 
 statement = block | empty_statement | expression_statement | return_statement | 
             if_statement | while_statement | for_statement ;
 
-empty_statement = ;
+empty_statement = ";" ;
 
-expression_statement = expression ;
+expression_statement = expression ";" ;
 
-return_statement = "return" [ expression ] ;
+return_statement = "return" [ expression ] ";" ;
 
-if_statement = "if" "(" expression ")" statement [ "if else" statement ] [ "else" statement ] ;
+if_statement = "if" "(" expression ")" statement [ "if else" "(" expression ")" statement ] [ "else" statement ] ;
 
 while_statement = "while" "(" expression ")" statement ;
 
@@ -211,7 +214,9 @@ expression = assignment_expression ;
 
 assignment_expression = logical_or_expression [ "=" assignment_expression ] ;
 
-logical_or_expression = logical_and_expression { "||" logical_and_expression } ;
+logical_or_expression = logical_xor_expression { "||" logical_xor_expression } ;
+
+logical_xor_expression = logical_and_expression { "^" logical_and_expression } ;
 
 logical_and_expression = equality_expression { "&&" equality_expression } ;
 
@@ -223,44 +228,42 @@ additive_expression = multiplicative_expression { ( "+" | "-" ) multiplicative_e
 
 multiplicative_expression = unary_expression { ( "*" | "/" ) unary_expression } ;
 
-unary_expression = primary_expression
+unary_expression = postfix_expression
     | "!" unary_expression
     | "-" unary_expression ;
+
+postfix_expression = primary_expression { postfix_op } ;
+
+postfix_op = "." identifier [ "(" [ expression_list ] ")" ]
+    | "(" [ expression_list ] ")"
+    | "[" expression "]" ;
 
 primary_expression = "this"
     | "false"
     | "true"
     | "null"
     | integer_literal
-    | method_call_expression
-    | field_access_expression
-    | index_access_expression
-    | variable_access_expression
+    | identifier
     | "(" expression ")"
+    | "[" [ expression_list ] "]"
     | new_expression ;
-
-method_call_expression = primary_expression "(" [ expression_list ] ")" ;
 
 expression_list = expression { "," expression } ;
 
-field_access_expression = primary_expression "." identifier ;
-
-index_access_expression = primary_expression "[" expression "]" ;
-
-variable_access_expression = identifier ;
-
-new_expression = "new" identifier
-    | "new" type "[" expression "]" ;
+new_expression = "new" identifier ( "{" [ expression_list ] "}" | "[" expression "]" { "[" expression "]" } { "[" "]" } )
+    | "new" primitive_type "[" expression "]" { "[" expression "]" } { "[" "]" } ;
 
 (* Прочие символы *)
 
-type = "int"
+type = ( primitive_type | identifier ) { "[" "]" } ;
+
+primitive_type = "int"
     | "boolean"
-    | "string";
+    | "string" ;
 
 end_of_file = ? end of input ? ;
 
-identifier = latin_letter | identifier digit | identifier latin_letter | identifier "_" ;
+identifier = latin_letter { latin_letter | digit | "_" } ;
 
 integer_literal = not_null_digit { digit } | null_digit ;
 
@@ -268,12 +271,16 @@ string_literal = '"' , { string_character | escape_sequence } , '"' ;
 
 string_character = ? any character except '"', '\' ? ;
 
-escape_sequence  = '\' , ( 't' | 'n' | 'r' | 'f' | 'a' | '"' | "'" | '\' | '0' ) ;
+escape_sequence  = '\' ( 't' | 'n' | 'r' | 'f' | 'a' | '"' | "'" | '\' | '0' ) ;
 
-letter = latin_letter | cyrillic_letter ;
+letter = latin_letter;
 latin_letter = latin_upper_case_letter | latin_lower_case_letter ;
-latin_upper_case_letter = "A" - "Z" ;
-latin_lower_case_letter = "a" - "z" ;
+latin_upper_case_letter = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | 
+    "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | 
+    "U" | "V" | "W" | "X" | "Y" | "Z" ;
+latin_lower_case_letter = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | 
+    "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | 
+    "u" | "v" | "w" | "x" | "y" | "z" ;
 
 digit = null_digit | not_null_digit ;
 null_digit = "0" ;
