@@ -98,7 +98,7 @@ func maz() -> int {
 2. Ключевые слова — это зарезервированные последовательности букв, определяющие синтаксические конструкции языка.
    Они не могут использоваться в качестве идентификаторов. В языке AshLang используются следующие
    ключевые слова: func, class, extends, public, private, int, bool, string, void, return, if, else, while, for, in,
-   true, false, null, new.
+   true, false, null, new, this.
 
 3. Регистр идентификаторов и ключевых слов имеет значение (язык является регистрозависимым, то есть 
    Class и class — разные сущности).
@@ -198,7 +198,7 @@ expression_statement = expression ";" ;
 
 return_statement = "return" [ expression ] ";" ;
 
-if_statement = "if" "(" expression ")" statement [ "if else" "(" expression ")" statement ] [ "else" statement ] ;
+if_statement = "if" "(" expression ")" statement [ "else if" "(" expression ")" statement ] [ "else" statement ] ;
 
 while_statement = "while" "(" expression ")" statement ;
 
@@ -243,6 +243,7 @@ primary_expression = "this"
     | "true"
     | "null"
     | integer_literal
+    | string_literal
     | identifier
     | "(" expression ")"
     | "[" [ expression_list ] "]"
@@ -258,7 +259,7 @@ new_expression = "new" identifier ( "{" [ expression_list ] "}" | "[" expression
 type = ( primitive_type | identifier ) { "[" "]" } ;
 
 primitive_type = "int"
-    | "boolean"
+    | "bool"
     | "string" ;
 
 end_of_file = ? end of input ? ;
