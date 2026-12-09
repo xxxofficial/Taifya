@@ -3,6 +3,7 @@ namespace AshLang.Lexer;
 public enum TokenType
 {
     Identifier,
+    IntegerLiteral,
     EndOfFile,
     Func,
     Class,

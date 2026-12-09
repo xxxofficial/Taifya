@@ -87,4 +87,34 @@ public class LexerTests
         Assert.Equal(new Token(TokenType.Identifier, "print", 1, 20), lexer.ReadToken());
         Assert.Equal(new Token(TokenType.EndOfFile, "", 1, 25), lexer.ReadToken());
     }
+
+    [Fact]
+    public void ReadToken_ReadsValidIntegers()
+    {
+        Lexer lexer = new Lexer("0 42 2147483647");
+
+        Assert.Equal(new Token(TokenType.IntegerLiteral, "0", 1, 1), lexer.ReadToken());
+        Assert.Equal(new Token(TokenType.IntegerLiteral, "42", 1, 3), lexer.ReadToken());
+        Assert.Equal(new Token(TokenType.IntegerLiteral, "2147483647", 1, 6), lexer.ReadToken());
+        Assert.Equal(new Token(TokenType.EndOfFile, "", 1, 16), lexer.ReadToken());
+    }
+
+    [Theory]
+    [InlineData("00")]
+    [InlineData("01")]
+    [InlineData("007")]
+    public void ReadToken_IntegerWithLeadingZero_Throws(string input)
+    {
+        Lexer lexer = new Lexer(input);
+        Assert.Throws<InvalidOperationException>(() => lexer.ReadToken());
+    }
+
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("999999999999")]
+    public void ReadToken_IntegerOverflow_Throws(string input)
+    {
+        Lexer lexer = new Lexer(input);
+        Assert.Throws<InvalidOperationException>(() => lexer.ReadToken());
+    }
 }

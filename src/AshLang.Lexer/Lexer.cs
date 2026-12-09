@@ -59,7 +59,35 @@ public class Lexer
             return ReadIdentifier(startLine, startColumn);
         }
 
+        if (char.IsAsciiDigit(_text[_pos]))
+        {
+            return ReadNumber(startLine, startColumn);
+        }
+
         throw new InvalidOperationException($"Unexpected character '{_text[_pos]}' at {startLine}:{startColumn}");
+    }
+
+    private Token ReadNumber(int startLine, int startColumn)
+    {
+        int start = _pos;
+
+        while (_pos < _text.Length && char.IsAsciiDigit(_text[_pos]))
+        {
+            Advance();
+        }
+
+        string lexeme = _text[start.._pos];
+        if (lexeme.Length > 1 && lexeme[0] == '0')
+        {
+            throw new InvalidOperationException($"Leading zero in integer literal '{lexeme}' at {startLine}:{startColumn}");
+        }
+
+        if (!int.TryParse(lexeme, out _))
+        {
+            throw new InvalidOperationException($"Integer literal overflow '{lexeme}' at {startLine}:{startColumn}");
+        }
+
+        return new Token(TokenType.IntegerLiteral, lexeme, startLine, startColumn);
     }
 
     private Token ReadIdentifier(int startLine, int startColumn)
