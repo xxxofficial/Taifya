@@ -37,7 +37,7 @@ public class SLexerTests
                     new Token(TokenType.Identifier, "Dec", 1, 7),
                     new Token(TokenType.Identifier, "h", 1, 11),
                     new Token(TokenType.Identifier, "Worker_", 1, 13),
-                    new Token(TokenType.EndOfFile, "", 1, 19),
+                    new Token(TokenType.EndOfFile, "", 1, 20),
                 ]
             },
             {
