@@ -1,5 +1,8 @@
 namespace AshLang.Lexer;
 
+using System.Globalization;
+using System.Text;
+
 public class Lexer
 {
     private static readonly Dictionary<string, TokenType> Keywords = new Dictionary<string, TokenType>
@@ -41,10 +44,7 @@ public class Lexer
 
     public Token ReadToken()
     {
-        while (_pos < _text.Length && IsWhitespace(_text[_pos]))
-        {
-            Advance();
-        }
+        SkipWhitespaceAndComments();
 
         int startLine = _line;
         int startColumn = _column;
@@ -64,30 +64,54 @@ public class Lexer
             return ReadNumber(startLine, startColumn);
         }
 
-        throw new InvalidOperationException($"Unexpected character '{_text[_pos]}' at {startLine}:{startColumn}");
+        if (_text[_pos] == '"')
+        {
+            return ReadString(startLine, startColumn);
+        }
+
+        return ReadOperatorOrPunctuation(startLine, startColumn);
     }
 
-    private Token ReadNumber(int startLine, int startColumn)
+    private void SkipWhitespaceAndComments()
     {
-        int start = _pos;
-
-        while (_pos < _text.Length && char.IsAsciiDigit(_text[_pos]))
+        while (_pos < _text.Length)
         {
+            if (IsWhitespace(_text[_pos]))
+            {
+                Advance();
+            }
+            else if (_text[_pos] == '/' && _pos + 1 < _text.Length && _text[_pos + 1] == '*')
+            {
+                SkipComment();
+            }
+            else
+            {
+                break;
+            }
+        }
+    }
+
+    private void SkipComment()
+    {
+        int startLine = _line;
+        int startColumn = _column;
+
+        Advance();
+        Advance();
+
+        while (_pos < _text.Length)
+        {
+            if (_text[_pos] == '*' && _pos + 1 < _text.Length && _text[_pos + 1] == '/')
+            {
+                Advance();
+                Advance();
+                return;
+            }
+
             Advance();
         }
 
-        string lexeme = _text[start.._pos];
-        if (lexeme.Length > 1 && lexeme[0] == '0')
-        {
-            throw new InvalidOperationException($"Leading zero in integer literal '{lexeme}' at {startLine}:{startColumn}");
-        }
-
-        if (!int.TryParse(lexeme, out _))
-        {
-            throw new InvalidOperationException($"Integer literal overflow '{lexeme}' at {startLine}:{startColumn}");
-        }
-
-        return new Token(TokenType.IntegerLiteral, lexeme, startLine, startColumn);
+        throw new InvalidOperationException($"Unterminated comment at {startLine}:{startColumn}");
     }
 
     private Token ReadIdentifier(int startLine, int startColumn)
@@ -109,6 +133,175 @@ public class Lexer
         return new Token(TokenType.Identifier, lexeme, startLine, startColumn);
     }
 
+    private Token ReadNumber(int startLine, int startColumn)
+    {
+        int start = _pos;
+
+        while (_pos < _text.Length && char.IsAsciiDigit(_text[_pos]))
+        {
+            Advance();
+        }
+
+        string lexeme = _text[start.._pos];
+        if (lexeme.Length > 1 && lexeme[0] == '0')
+        {
+            throw new InvalidOperationException($"Leading zero in integer literal '{lexeme}' at {startLine}:{startColumn}");
+        }
+
+        if (!int.TryParse(lexeme, CultureInfo.InvariantCulture, out _))
+        {
+            throw new InvalidOperationException($"Integer literal overflow '{lexeme}' at {startLine}:{startColumn}");
+        }
+
+        return new Token(TokenType.IntegerLiteral, lexeme, startLine, startColumn);
+    }
+
+    private Token ReadString(int startLine, int startColumn)
+    {
+        Advance();
+        StringBuilder value = new StringBuilder();
+
+        while (_pos < _text.Length && _text[_pos] != '"')
+        {
+            char current = _text[_pos];
+
+            if (current == '\n' || current == '\r')
+            {
+                throw new InvalidOperationException($"Unescaped newline in string literal at {_line}:{_column}");
+            }
+
+            if (current == '\\')
+            {
+                Advance();
+                if (_pos >= _text.Length)
+                {
+                    throw new InvalidOperationException($"Unterminated string literal at {startLine}:{startColumn}");
+                }
+
+                value.Append(DecodeEscape(_text[_pos], _line, _column));
+                Advance();
+            }
+            else
+            {
+                value.Append(current);
+                Advance();
+            }
+        }
+
+        if (_pos >= _text.Length)
+        {
+            throw new InvalidOperationException($"Unterminated string literal at {startLine}:{startColumn}");
+        }
+
+        Advance();
+        return new Token(TokenType.StringLiteral, value.ToString(), startLine, startColumn);
+    }
+
+    private Token ReadOperatorOrPunctuation(int startLine, int startColumn)
+    {
+        char current = _text[_pos];
+        Advance();
+
+        switch (current)
+        {
+            case '=':
+                if (Match('='))
+                {
+                    return new Token(TokenType.Equal, "==", startLine, startColumn);
+                }
+
+                return new Token(TokenType.Assign, "=", startLine, startColumn);
+
+            case '!':
+                if (Match('='))
+                {
+                    return new Token(TokenType.NotEqual, "!=", startLine, startColumn);
+                }
+
+                return new Token(TokenType.Not, "!", startLine, startColumn);
+
+            case '<':
+                if (Match('='))
+                {
+                    return new Token(TokenType.LessOrEqual, "<=", startLine, startColumn);
+                }
+
+                return new Token(TokenType.Less, "<", startLine, startColumn);
+
+            case '>':
+                if (Match('='))
+                {
+                    return new Token(TokenType.GreaterOrEqual, ">=", startLine, startColumn);
+                }
+
+                return new Token(TokenType.Greater, ">", startLine, startColumn);
+
+            case '-':
+                if (Match('>'))
+                {
+                    return new Token(TokenType.Arrow, "->", startLine, startColumn);
+                }
+
+                return new Token(TokenType.Minus, "-", startLine, startColumn);
+
+            case '&':
+                if (Match('&'))
+                {
+                    return new Token(TokenType.And, "&&", startLine, startColumn);
+                }
+
+                throw new InvalidOperationException($"Unexpected character '&' at {startLine}:{startColumn}");
+
+            case '|':
+                if (Match('|'))
+                {
+                    return new Token(TokenType.Or, "||", startLine, startColumn);
+                }
+
+                throw new InvalidOperationException($"Unexpected character '|' at {startLine}:{startColumn}");
+
+            case '^':
+                return new Token(TokenType.Xor, "^", startLine, startColumn);
+            case '+':
+                return new Token(TokenType.Plus, "+", startLine, startColumn);
+            case '*':
+                return new Token(TokenType.Multiply, "*", startLine, startColumn);
+            case '/':
+                return new Token(TokenType.Divide, "/", startLine, startColumn);
+            case '.':
+                return new Token(TokenType.Dot, ".", startLine, startColumn);
+            case '[':
+                return new Token(TokenType.LeftBracket, "[", startLine, startColumn);
+            case ']':
+                return new Token(TokenType.RightBracket, "]", startLine, startColumn);
+            case '(':
+                return new Token(TokenType.LeftParen, "(", startLine, startColumn);
+            case ')':
+                return new Token(TokenType.RightParen, ")", startLine, startColumn);
+            case '{':
+                return new Token(TokenType.LeftBrace, "{", startLine, startColumn);
+            case '}':
+                return new Token(TokenType.RightBrace, "}", startLine, startColumn);
+            case ',':
+                return new Token(TokenType.Comma, ",", startLine, startColumn);
+            case ';':
+                return new Token(TokenType.Semicolon, ";", startLine, startColumn);
+            default:
+                throw new InvalidOperationException($"Unexpected character '{current}' at {startLine}:{startColumn}");
+        }
+    }
+
+    private bool Match(char expected)
+    {
+        if (_pos < _text.Length && _text[_pos] == expected)
+        {
+            Advance();
+            return true;
+        }
+
+        return false;
+    }
+
     private void Advance()
     {
         if (_text[_pos] == '\n')
@@ -122,6 +315,23 @@ public class Lexer
         }
 
         _pos++;
+    }
+
+    private static char DecodeEscape(char escaped, int line, int column)
+    {
+        return escaped switch
+        {
+            'n' => '\n',
+            '"' => '"',
+            '\'' => '\'',
+            '0' => '\0',
+            't' => '\t',
+            '\\' => '\\',
+            'r' => '\r',
+            'f' => '\f',
+            'a' => '\a',
+            _ => throw new InvalidOperationException($"Invalid escape sequence '\\{escaped}' at {line}:{column}"),
+        };
     }
 
     private static bool IsIdentifierPart(char c)
