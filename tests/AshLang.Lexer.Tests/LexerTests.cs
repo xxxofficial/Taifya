@@ -2,7 +2,7 @@ namespace AshLang.Lexer.Tests;
 
 using AshLang.Lexer;
 
-public class LexerTests
+public class SLexerTests
 {
     [Theory]
     [MemberData(nameof(GetIdentifiersAndKeywordsData))]
@@ -31,12 +31,13 @@ public class LexerTests
         return new TheoryData<string, List<Token>>
         {
             {
-                "Wed_9 Dec h",
+                "Wed_9 Dec h Worker_",
                 [
                     new Token(TokenType.Identifier, "Wed_9", 1, 1),
                     new Token(TokenType.Identifier, "Dec", 1, 7),
                     new Token(TokenType.Identifier, "h", 1, 11),
-                    new Token(TokenType.EndOfFile, "", 1, 12),
+                    new Token(TokenType.Identifier, "Worker_", 1, 13),
+                    new Token(TokenType.EndOfFile, "", 1, 19),
                 ]
             },
             {
@@ -263,6 +264,8 @@ public class LexerTests
             "_badName",
             "01",
             "2147483648",
+            "1.5",
+            "0x12",
             "\"\\",
             "\"line1\nline2\"",
             "\"line1\rline2\"",
