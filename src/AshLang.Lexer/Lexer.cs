@@ -142,6 +142,11 @@ public class Lexer
             Advance();
         }
 
+        if (_pos < _text.Length && (IsIdentifierPart(_text[_pos]) || _text[_pos] == '.'))
+        {
+            throw new InvalidOperationException($"Invalid number literal at {startLine}:{startColumn}");
+        }
+
         string lexeme = _text[start.._pos];
         if (lexeme.Length > 1 && lexeme[0] == '0')
         {
