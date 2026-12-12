@@ -19,11 +19,27 @@ public class SLexerTests
 
     [Theory]
     [MemberData(nameof(GetInvalidInputData))]
-    public void ReadToken_InvalidInput_Throws(string code)
+    public void ReadToken_InvalidInput_ThrowsLexerException(
+        string code,
+        string expectedMessage,
+        int expectedLine,
+        int expectedColumn)
     {
-        Lexer lexer = new Lexer(code);
+        LexerException exception = Assert.Throws<LexerException>(() => Tokenize(code));
 
-        Assert.Throws<InvalidOperationException>(() => lexer.ReadToken());
+        Assert.Equal(expectedMessage, exception.Message);
+        Assert.Equal(expectedLine, exception.Line);
+        Assert.Equal(expectedColumn, exception.Column);
+    }
+
+    [Fact]
+    public void ReadToken_AfterEndOfFile_ReturnsEndOfFile()
+    {
+        Lexer lexer = new Lexer("x");
+
+        Assert.Equal(new Token(TokenType.Identifier, "x", 1, 1), lexer.ReadToken());
+        Assert.Equal(new Token(TokenType.EndOfFile, "", 1, 2), lexer.ReadToken());
+        Assert.Equal(new Token(TokenType.EndOfFile, "", 1, 2), lexer.ReadToken());
     }
 
     public static TheoryData<string, List<Token>> GetIdentifiersAndKeywordsData()
@@ -47,6 +63,18 @@ public class SLexerTests
                     new Token(TokenType.Identifier, "BOOL", 1, 8),
                     new Token(TokenType.Identifier, "intValue", 1, 13),
                     new Token(TokenType.EndOfFile, "", 1, 21),
+                ]
+            },
+            {
+                "maz print readInt readString toInt toString",
+                [
+                    new Token(TokenType.Identifier, "maz", 1, 1),
+                    new Token(TokenType.Identifier, "print", 1, 5),
+                    new Token(TokenType.Identifier, "readInt", 1, 11),
+                    new Token(TokenType.Identifier, "readString", 1, 19),
+                    new Token(TokenType.Identifier, "toInt", 1, 30),
+                    new Token(TokenType.Identifier, "toString", 1, 36),
+                    new Token(TokenType.EndOfFile, "", 1, 44),
                 ]
             },
             {
@@ -89,12 +117,13 @@ public class SLexerTests
         return new TheoryData<string, List<Token>>
         {
             {
-                "0 1 100",
+                "0 1 100 2147483647",
                 [
                     new Token(TokenType.IntegerLiteral, "0", 1, 1),
                     new Token(TokenType.IntegerLiteral, "1", 1, 3),
                     new Token(TokenType.IntegerLiteral, "100", 1, 5),
-                    new Token(TokenType.EndOfFile, "", 1, 8),
+                    new Token(TokenType.IntegerLiteral, "2147483647", 1, 9),
+                    new Token(TokenType.EndOfFile, "", 1, 19),
                 ]
             },
             {
@@ -102,6 +131,15 @@ public class SLexerTests
                 [
                     new Token(TokenType.StringLiteral, "", 1, 1),
                     new Token(TokenType.StringLiteral, "TLOU_Elli", 1, 4),
+                    new Token(TokenType.EndOfFile, "", 1, 15),
+                ]
+            },
+            {
+                "\"Привет\"+\"мир\"",
+                [
+                    new Token(TokenType.StringLiteral, "Привет", 1, 1),
+                    new Token(TokenType.Plus, "+", 1, 9),
+                    new Token(TokenType.StringLiteral, "мир", 1, 10),
                     new Token(TokenType.EndOfFile, "", 1, 15),
                 ]
             },
@@ -119,6 +157,18 @@ public class SLexerTests
     {
         return new TheoryData<string, List<Token>>
         {
+            {
+                "",
+                [
+                    new Token(TokenType.EndOfFile, "", 1, 1),
+                ]
+            },
+            {
+                "  \t\r\n\f ",
+                [
+                    new Token(TokenType.EndOfFile, "", 2, 3),
+                ]
+            },
             {
                 "a b\tc\nd\re\ff",
                 [
@@ -154,6 +204,13 @@ public class SLexerTests
                 [
                     new Token(TokenType.Identifier, "x", 1, 32),
                     new Token(TokenType.EndOfFile, "", 1, 33),
+                ]
+            },
+            {
+                "/* привет */ x",
+                [
+                    new Token(TokenType.Identifier, "x", 1, 14),
+                    new Token(TokenType.EndOfFile, "", 1, 15),
                 ]
             },
             {
@@ -223,6 +280,22 @@ public class SLexerTests
                     new Token(TokenType.EndOfFile, "", 1, 17),
                 ]
             },
+            {
+                "a/",
+                [
+                    new Token(TokenType.Identifier, "a", 1, 1),
+                    new Token(TokenType.Divide, "/", 1, 2),
+                    new Token(TokenType.EndOfFile, "", 1, 3),
+                ]
+            },
+            {
+                "a-",
+                [
+                    new Token(TokenType.Identifier, "a", 1, 1),
+                    new Token(TokenType.Minus, "-", 1, 2),
+                    new Token(TokenType.EndOfFile, "", 1, 3),
+                ]
+            },
         };
     }
 
@@ -257,24 +330,30 @@ public class SLexerTests
         };
     }
 
-    public static TheoryData<string> GetInvalidInputData()
+    public static TheoryData<string, string, int, int> GetInvalidInputData()
     {
-        return new TheoryData<string>
+        return new TheoryData<string, string, int, int>
         {
-            "_badName",
-            "01",
-            "2147483648",
-            "1.5",
-            "0x12",
-            "\"\\",
-            "\"line1\nline2\"",
-            "\"line1\rline2\"",
-            "\"bad\\xescape\"",
-            "/*/",
-            "/* almost *",
-            "&",
-            "|",
-            "@",
+            { "_badName", "Unexpected character '_' at 1:1", 1, 1 },
+            { "привет", "Unexpected character 'п' at 1:1", 1, 1 },
+            { "01", "Leading zero in integer literal '01' at 1:1", 1, 1 },
+            { "2147483648", "Integer literal overflow '2147483648' at 1:1", 1, 1 },
+            { "1.5", "Invalid number literal at 1:1", 1, 1 },
+            { "0x12", "Invalid number literal at 1:1", 1, 1 },
+            { "12_3", "Invalid number literal at 1:1", 1, 1 },
+            { "\"unterminated", "Unterminated string literal at 1:1", 1, 1 },
+            { "\"\\", "Unterminated string literal at 1:1", 1, 1 },
+            { "\"line1\nline2\"", "Unescaped newline in string literal at 1:7", 1, 7 },
+            { "\"line1\rline2\"", "Unescaped newline in string literal at 1:7", 1, 7 },
+            { "\"bad\\xescape\"", "Invalid escape sequence '\\x' at 1:6", 1, 6 },
+            { "/*/", "Unterminated comment at 1:1", 1, 1 },
+            { "/* almost *", "Unterminated comment at 1:1", 1, 1 },
+            { "int x = 1;\n  /* unclosed", "Unterminated comment at 2:3", 2, 3 },
+            { "&", "Unexpected character '&' at 1:1", 1, 1 },
+            { "a & b", "Unexpected character '&' at 1:3", 1, 3 },
+            { "|", "Unexpected character '|' at 1:1", 1, 1 },
+            { "a | b", "Unexpected character '|' at 1:3", 1, 3 },
+            { "@", "Unexpected character '@' at 1:1", 1, 1 },
         };
     }
 

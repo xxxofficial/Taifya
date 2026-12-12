@@ -111,7 +111,7 @@ public class Lexer
             Advance();
         }
 
-        throw new InvalidOperationException($"Unterminated comment at {startLine}:{startColumn}");
+        throw new LexerException("Unterminated comment", startLine, startColumn);
     }
 
     private Token ReadIdentifier(int startLine, int startColumn)
@@ -144,18 +144,18 @@ public class Lexer
 
         if (_pos < _text.Length && (IsIdentifierPart(_text[_pos]) || _text[_pos] == '.'))
         {
-            throw new InvalidOperationException($"Invalid number literal at {startLine}:{startColumn}");
+            throw new LexerException("Invalid number literal", startLine, startColumn);
         }
 
         string lexeme = _text[start.._pos];
         if (lexeme.Length > 1 && lexeme[0] == '0')
         {
-            throw new InvalidOperationException($"Leading zero in integer literal '{lexeme}' at {startLine}:{startColumn}");
+            throw new LexerException($"Leading zero in integer literal '{lexeme}'", startLine, startColumn);
         }
 
         if (!int.TryParse(lexeme, CultureInfo.InvariantCulture, out _))
         {
-            throw new InvalidOperationException($"Integer literal overflow '{lexeme}' at {startLine}:{startColumn}");
+            throw new LexerException($"Integer literal overflow '{lexeme}'", startLine, startColumn);
         }
 
         return new Token(TokenType.IntegerLiteral, lexeme, startLine, startColumn);
@@ -172,7 +172,7 @@ public class Lexer
 
             if (current == '\n' || current == '\r')
             {
-                throw new InvalidOperationException($"Unescaped newline in string literal at {_line}:{_column}");
+                throw new LexerException("Unescaped newline in string literal", _line, _column);
             }
 
             if (current == '\\')
@@ -180,7 +180,7 @@ public class Lexer
                 Advance();
                 if (_pos >= _text.Length)
                 {
-                    throw new InvalidOperationException($"Unterminated string literal at {startLine}:{startColumn}");
+                    throw new LexerException("Unterminated string literal", startLine, startColumn);
                 }
 
                 value.Append(DecodeEscape(_text[_pos], _line, _column));
@@ -195,7 +195,7 @@ public class Lexer
 
         if (_pos >= _text.Length)
         {
-            throw new InvalidOperationException($"Unterminated string literal at {startLine}:{startColumn}");
+            throw new LexerException("Unterminated string literal", startLine, startColumn);
         }
 
         Advance();
@@ -255,7 +255,7 @@ public class Lexer
                     return new Token(TokenType.And, "&&", startLine, startColumn);
                 }
 
-                throw new InvalidOperationException($"Unexpected character '&' at {startLine}:{startColumn}");
+                throw new LexerException("Unexpected character '&'", startLine, startColumn);
 
             case '|':
                 if (Match('|'))
@@ -263,7 +263,7 @@ public class Lexer
                     return new Token(TokenType.Or, "||", startLine, startColumn);
                 }
 
-                throw new InvalidOperationException($"Unexpected character '|' at {startLine}:{startColumn}");
+                throw new LexerException("Unexpected character '|'", startLine, startColumn);
 
             case '^':
                 return new Token(TokenType.Xor, "^", startLine, startColumn);
@@ -292,7 +292,7 @@ public class Lexer
             case ';':
                 return new Token(TokenType.Semicolon, ";", startLine, startColumn);
             default:
-                throw new InvalidOperationException($"Unexpected character '{current}' at {startLine}:{startColumn}");
+                throw new LexerException($"Unexpected character '{current}'", startLine, startColumn);
         }
     }
 
@@ -335,7 +335,7 @@ public class Lexer
             'r' => '\r',
             'f' => '\f',
             'a' => '\a',
-            _ => throw new InvalidOperationException($"Invalid escape sequence '\\{escaped}' at {line}:{column}"),
+            _ => throw new LexerException($"Invalid escape sequence '\\{escaped}'", line, column),
         };
     }
 
