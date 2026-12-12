@@ -20,63 +20,6 @@ AshLang — язык программирования, разработанны�
    восприятие.
 4. В отличие от C#, множество модификаторов доступа урезано до 2 членов - public и private.
 
-## Синтаксис и пример реализации кода на AshLang:
-
-### Пример программы на AshLang, вычисляющей сумму двух чисел
-
-```C#
-func add(int a, int b) -> int {
-    return a + b;
-}
-
-func maz() -> int {
-    int x = 10;
-    int y = 20;
-    int result = add(x, y);
-
-    print(result);
-    return 0;
-}
-```
-
-### Пример программы на AshLang, реализующего класс Worker
-
-```C#
-class Worker {
-    public func SetWork(string newWork) -> void {
-        if (newWork in m_masteredWorkTypes) {
-            m_currentWork = newWork;
-        }
-        return;
-    }
-    
-    public func GetWork() -> string {
-        return m_currentWork;
-    }
-    
-    public func MasterWork(string newWork) -> void {
-        if (!(newWork in m_masteredWorkTypes)) {
-            m_masteredWorkTypes.add(newWork);
-        }
-        return;
-    }
-    
-    private string m_currentWork;
-    private string[] m_masteredWorkTypes;
-}
-
-func maz() -> int {
-    Worker Ivan = new Worker{
-        m_currentWork = "Build",
-        m_masteredWorkTypes = ["Build"]
-    };
-    
-    Ivan.MasterWork("Cook");
-    Ivan.SetWork("Cook");
-    print(Ivan.GetWork());  /* ctdout: "Cook" */
-}
-```
-
 ## Система типов
 
 В языке AshLang используется строгая типизация. Каждая переменная должна иметь строгий явный тип данных при объявлении.
@@ -85,7 +28,7 @@ func maz() -> int {
 
 1. `int` - целочисленный тип(3, -5, 0)
 2. `bool` - булевый тип(true/false)
-3. `string` - строковый тип. обязательно в двойных кавычках("Привет")
+3. `string` - строковый тип. Обязательно в двойных кавычках("Привет")
 4. `void` - используется для функций, которые не возвращают никакого значения.
    Оно не является самостоятельным типом данных для переменных, а применяется
    исключительно в сигнатурах функций
@@ -159,147 +102,32 @@ new (создание экземпляра класса)
 in (оператор принадлежности элемента к массиву)
 this (ссылка на текущий экземпляр класса)
 
-### Список лексемов
+### Список допустимых операторов сравнения
 
-`=`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `&&`, `||`, `^`, `!`, `+`, `-`, `*`, `/`, `.`
+`==`, `!=`, `<`, `<=`, `>`, `>=`
+
+### Список допустимых логических операторов
+
+`&&` - логическое И
+`||` - логическое ИЛИ
+`^` - логическое исключающее ИЛИ
+`!` - логическое НЕ
+
+### Список допустимых арифметических операторов
+`+`
+`-`
+`*`
+`/` - деление нацело (результат - целочисленное частное)
 
 ### Список прочих лексем
 
-`[`, `]`, `(`, `)`, `{`, `}`, `,`, `;`, `->`
-
-## Синтаксис
-
-Синтаксис описан ниже в нотации EBNF (диалект ISO/IEC 14977:1996).
-Допускаются только программы, которые сводятся к нетерминалу `program`.
-
-```ebnf
-program = { class_declaration | function_declaration } main_function end_of_file ;
-
-(* Объявления (declarations): *)
-
-class_declaration = "class" identifier [ "extends" identifier ] "{" { class_member } "}" ;
-
-class_member = field_declaration | method_declaration ;
-
-field_declaration = access_modifier parameter_declaration ";" ;
-
-method_declaration = access_modifier function_declaration ;
-
-access_modifier = "public" | "private" ;
-
-function_declaration = "func" identifier "(" [ parameter_list ] ")" "->" ( type | "void" ) block ;
-
-parameter_list = parameter_declaration { "," parameter_declaration } ;
-
-parameter_declaration = type identifier ;
-
-main_function = "func" main_function_identifier "("  ")" "->" main_function_return_type block ;
-
-main_function_identifier = "maz" ;
-
-main_function_return_type = "int" ;
-
-(* Инструкции (statements): *)
-
-block = { ( statement | variable_declaration ) } ;
-
-variable_declaration = parameter_declaration [ "=" expression ] ";" ;
-
-statement = block | empty_statement | expression_statement | return_statement | 
-            if_statement | while_statement | for_statement ;
-
-empty_statement = ";" ;
-
-expression_statement = expression ";" ;
-
-return_statement = "return" [ expression ] ";" ;
-
-if_statement = "if" "(" expression ")" statement [ "else if" "(" expression ")" statement ] [ "else" statement ] ;
-
-while_statement = "while" "(" expression ")" statement ;
-
-for_statement = "for" "(" for_variable_declaration "," expression "," expression ")" statement;
-
-for_variable_declaration = for_parameter_declaration "=" expression ;
-
-for_parameter_declaration = "int" identifier
-
-(* Выражения (expressions): *)
-
-expression = assignment_expression ;
-
-assignment_expression = logical_or_expression [ "=" assignment_expression ] ;
-
-logical_or_expression = logical_xor_expression { "||" logical_xor_expression } ;
-
-logical_xor_expression = logical_and_expression { "^" logical_and_expression } ;
-
-logical_and_expression = equality_expression { "&&" equality_expression } ;
-
-equality_expression = relational_expression { ( "==" | "!=" ) relational_expression } ;
-
-relational_expression = additive_expression { ( "<" | "<=" | ">" | ">=" ) additive_expression } ;
-
-additive_expression = multiplicative_expression { ( "+" | "-" ) multiplicative_expression } ;
-
-multiplicative_expression = unary_expression { ( "*" | "/" ) unary_expression } ;
-
-unary_expression = postfix_expression
-    | "!" unary_expression
-    | "-" unary_expression ;
-
-postfix_expression = primary_expression { postfix_op } ;
-
-postfix_op = "." identifier [ "(" [ expression_list ] ")" ]
-    | "(" [ expression_list ] ")"
-    | "[" expression "]" ;
-
-primary_expression = "this"
-    | "false"
-    | "true"
-    | "null"
-    | integer_literal
-    | string_literal
-    | identifier
-    | "(" expression ")"
-    | "[" [ expression_list ] "]"
-    | new_expression ;
-
-expression_list = expression { "," expression } ;
-
-new_expression = "new" identifier ( "{" [ expression_list ] "}" | "[" expression "]" { "[" expression "]" } { "[" "]" } )
-    | "new" primitive_type "[" expression "]" { "[" expression "]" } { "[" "]" } ;
-
-(* Прочие символы *)
-
-type = ( primitive_type | identifier ) { "[" "]" } ;
-
-primitive_type = "int"
-    | "bool"
-    | "string" ;
-
-end_of_file = ? end of input ? ;
-
-identifier = latin_letter { latin_letter | digit | "_" } ;
-
-integer_literal = not_null_digit { digit } | null_digit ;
-
-string_literal = '"' , { string_character | escape_sequence } , '"' ;
-
-string_character = ? any character except '"', '\' '\n', '\r', ? ;
-
-escape_sequence  = '\' ( 't' | 'n' | 'r' | 'f' | 'a' | '"' | "'" | '\' | '0' ) ;
-
-letter = latin_letter;
-latin_letter = latin_upper_case_letter | latin_lower_case_letter ;
-latin_upper_case_letter = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | 
-    "K" | "L" | "M" | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | 
-    "U" | "V" | "W" | "X" | "Y" | "Z" ;
-latin_lower_case_letter = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j" | 
-    "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t" | 
-    "u" | "v" | "w" | "x" | "y" | "z" ;
-
-digit = null_digit | not_null_digit ;
-null_digit = "0" ;
-not_null_digit = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
-```
+`=` - оператор присваивания
+`[`, `]` - квадратные скобки предназанчены для обращения к элементу массива по индексу
+`(`, `)` - круглые скобки нужны для списка параметров функции, списка передаваемых выражений в качестве 
+   аргумента функции, задания условий и расстановки приоритета операций
+`{`, `}` - фигурные скобки необходимы для обозначения границ блока с выполняемым кодом
+   и списка инициализации экземпляра класса 
+`,` - разделитель параметров функции 
+`;` - разделитель между инструкциями
+`->` - оператор для указания типа возвращаемого значения функции
+`.` - оператор обращения к полю/методу класса
