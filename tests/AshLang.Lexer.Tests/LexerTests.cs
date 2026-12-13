@@ -2,7 +2,7 @@ namespace AshLang.Lexer.Tests;
 
 using AshLang.Lexer;
 
-public class SLexerTests
+public class LexerTests
 {
     [Theory]
     [MemberData(nameof(GetIdentifiersAndKeywordsData))]
