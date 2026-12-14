@@ -26,3 +26,6 @@ tests/coverage-report/
 sandbox/
 # macOS system files
 .DS_Store
+# auto-migration logbook Visual Studio Project
+UpgradeLog.htm
+UpgradeLog*.htm
