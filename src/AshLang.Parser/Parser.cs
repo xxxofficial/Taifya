@@ -215,7 +215,7 @@ public class Parser
             throw new FormatException("Invalid integer input.");
         }
 
-        string trimmed = line.Trim(' ', '\t', '\r', '\n');
+        string trimmed = line.Trim(' ', '\t', '\r', '\n', '\f');
         return int.Parse(trimmed, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
     }
 

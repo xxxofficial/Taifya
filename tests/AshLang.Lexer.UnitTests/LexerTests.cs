@@ -1,6 +1,6 @@
-namespace AshLang.Lexer.Tests;
-
 using AshLang.Lexer;
+
+namespace AshLang.Lexer.UnitTests;;
 
 public class LexerTests
 {

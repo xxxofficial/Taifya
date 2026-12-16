@@ -127,6 +127,7 @@ public class ParserTests
             { "func maz() -> int { print(max(readInt(), readInt() + 1000)); return 0; }", "6900\n5070", "6900" },
             { "func maz() -> int { print(readInt()); return 0; }", "0067", "67" },
             { "func maz() -> int { print(readInt()); return 0; }", " 1080 ", "1080" },
+            { "func maz() -> int { print(readInt()); return 0; }", "\t5070\f", "5070" },
         };
     }
 
@@ -145,7 +146,6 @@ public class ParserTests
             { "", typeof(EndOfStreamException) },
             { "2147483648", typeof(OverflowException) },
             { "\v5070", typeof(FormatException) },
-            { "5070\f", typeof(FormatException) },
         };
     }
 
