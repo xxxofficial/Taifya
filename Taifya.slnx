@@ -1,8 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/AshLang.Lexer/AshLang.Lexer.csproj" />
+    <Project Path="src/AshLang.Parser/AshLang.Parser.csproj" />
+    <Project Path="src/AshLang.Interpreter/AshLang.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/AshLang.Lexer.Tests/AshLang.Lexer.Tests.csproj" />
+    <Project Path="tests/AshLang.Lexer.UnitTests/AshLang.Lexer.UnitTests.csproj" />
+    <Project Path="tests/AshLang.Parser.UnitTests/AshLang.Parser.UnitTests.csproj" />
+    <Project Path="tests/AshLang.UnitTests/AshLang.UnitTests.csproj" />
   </Folder>
 </Solution>
