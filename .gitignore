@@ -28,4 +28,4 @@ sandbox/
 .DS_Store
 # auto-migration logbook Visual Studio Project
 UpgradeLog.htm
-UpgradeLog*.htm
+UpgradeLog*.htmTestResults/
