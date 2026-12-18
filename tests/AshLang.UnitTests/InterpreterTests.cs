@@ -20,7 +20,13 @@ public class InterpreterTests
             { "func maz() -> int { print(readInt() - readInt()); return 0; }", "5070\n4090", "980\n", 0 },
             { "func maz() -> int { /* Ellie and Joel */ return 0; }", "", "", 0 },
             { "func maz() -> int { /* Jensen Huang */ 4090 + 5070; 67; return 67; }", "", "", 67 },
-            { "func maz() -> int { print(580); 1080; print(6900); print(9070); return 0; }", "", "580\n6900\n9070\n", 0 },
+            { "func maz() -> int { print(580); 1080; print(6900); print(907); return 0; }", "", "580\n6900\n907\n", 0 },
+            {
+                "func maz() -> int { print(abs(readInt() * readInt() - readInt() * readInt()) / 2); return 0; }",
+                "3\n2\n4\n6",
+                "9\n",
+                0
+            },
         };
     }
 
