@@ -202,6 +202,7 @@ public sealed class AstEvaluator : IAstVisitor
     public void Visit(BinaryExpression node)
     {
         node.Left.Accept(this);
+        ValidateValueIsInt();
         node.Right.Accept(this);
 
         int right = PopInt();
@@ -249,13 +250,17 @@ public sealed class AstEvaluator : IAstVisitor
         }
     }
 
-    private static int EvaluateExtremum(string name, int[] args, Func<int, int, int> selector)
+    private static void ValidateMinimumArity(string name, int actual, int minimum)
     {
-        if (args.Length < 2)
+        if (actual < minimum)
         {
-            throw new InvalidOperationException($"Function '{name}' expects at least 2 arguments.");
+            throw new InvalidOperationException(
+                $"Function '{name}' expects at least {minimum} arguments, got {actual}.");
         }
+    }
 
+    private static int EvaluateExtremum(int[] args, Func<int, int, int> selector)
+    {
         int result = args[0];
         for (int i = 1; i < args.Length; i++)
         {
@@ -306,13 +311,15 @@ public sealed class AstEvaluator : IAstVisitor
                 return;
 
             case "min":
+                ValidateMinimumArity(node.Name, node.Arguments.Count, 2);
                 int[] minArgs = EvaluateArguments(node.Arguments);
-                _values.Push(EvaluateExtremum(node.Name, minArgs, Math.Min));
+                _values.Push(EvaluateExtremum(minArgs, Math.Min));
                 return;
 
             case "max":
+                ValidateMinimumArity(node.Name, node.Arguments.Count, 2);
                 int[] maxArgs = EvaluateArguments(node.Arguments);
-                _values.Push(EvaluateExtremum(node.Name, maxArgs, Math.Max));
+                _values.Push(EvaluateExtremum(maxArgs, Math.Max));
                 return;
 
             default:

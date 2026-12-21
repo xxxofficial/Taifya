@@ -353,6 +353,7 @@ dotnet_diagnostic.SA1200.severity = none
 dotnet_diagnostic.SA1204.severity = none
 dotnet_diagnostic.SA1122.severity = none
 dotnet_diagnostic.SA1600.severity = none
+dotnet_diagnostic.SA1602.severity = none
 dotnet_diagnostic.SA1000.severity = none
 dotnet_diagnostic.SA1101.severity = none
 dotnet_diagnostic.SA1407.severity = none

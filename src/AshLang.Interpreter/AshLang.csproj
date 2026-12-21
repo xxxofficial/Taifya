@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\AshLang.Lexer\AshLang.Lexer.csproj" />
     <ProjectReference Include="..\AshLang.Parser\AshLang.Parser.csproj" />
     <ProjectReference Include="..\AshLang.Ast\AshLang.Ast.csproj" />
     <ProjectReference Include="..\AshLang.Execution\AshLang.Execution.csproj" />
