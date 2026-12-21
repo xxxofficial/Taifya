@@ -2,6 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/AshLang.Lexer/AshLang.Lexer.csproj" />
     <Project Path="src/AshLang.Parser/AshLang.Parser.csproj" />
+    <Project Path="src/AshLang.Ast/AshLang.Ast.csproj" />
+    <Project Path="src/AshLang.Execution/AshLang.Execution.csproj" />
     <Project Path="src/AshLang.Interpreter/AshLang.csproj" />
   </Folder>
   <Folder Name="/tests/">

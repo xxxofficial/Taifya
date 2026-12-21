@@ -1,3 +1,5 @@
+using AshLang.Ast;
+using AshLang.Execution;
 using AshLang.Lexer;
 
 using AshParser = AshLang.Parser.Parser;
@@ -22,8 +24,11 @@ public static class Program
         try
         {
             string code = File.ReadAllText(args[0]);
-            AshParser parser = new(code, input, output);
-            return parser.ParseProgram();
+            AshParser parser = new(code);
+            ProgramNode program = parser.ParseProgram();
+            TextEnvironment environment = new(input, output);
+            AstEvaluator evaluator = new(environment);
+            return evaluator.Evaluate(program);
         }
         catch (Exception ex) when (ex is LexerException
             or InvalidOperationException

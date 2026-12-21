@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AshLang.Lexer\AshLang.Lexer.csproj" />
+    <ProjectReference Include="..\AshLang.Ast\AshLang.Ast.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

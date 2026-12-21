@@ -2,6 +2,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AshLang.Parser\AshLang.Parser.csproj" />
+    <ProjectReference Include="..\AshLang.Ast\AshLang.Ast.csproj" />
+    <ProjectReference Include="..\AshLang.Execution\AshLang.Execution.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
