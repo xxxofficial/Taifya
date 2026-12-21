@@ -1,7 +1,7 @@
-namespace AshLang.Lexer;
-
 using System.Globalization;
 using System.Text;
+
+namespace AshLang.Lexer;
 
 public class Lexer
 {
