@@ -381,3 +381,8 @@ dotnet_diagnostic.RCS1012.severity = error
 
 # Отключаем излишние правила Roslynator
 dotnet_diagnostic.RCS1123.severity = none
+
+[*.csproj]
+indent_style = tab
+indent_size = 2
+tab_width = 2
