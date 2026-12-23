@@ -129,34 +129,12 @@ internal sealed class TypeCheckingPass : AbstractPass
         base.Visit(node);
         AstType operandType = GetResultType(node.Operand);
 
-        switch (node.Operator)
+        node.ResultType = node.Operator switch
         {
-            case UnaryOperator.Plus:
-            case UnaryOperator.Minus:
-                if (!SemanticContext.IsNumericType(operandType))
-                {
-                    throw new SemanticException(
-                        $"Unary operator '{node.Operator}' requires a numeric operand, got '{SemanticContext.FormatType(operandType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = operandType;
-                return;
-
-            case UnaryOperator.Not:
-                if (operandType != AstType.Bool)
-                {
-                    throw new SemanticException(
-                        $"Logical operator '!' requires a 'bool' operand, got '{SemanticContext.FormatType(operandType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = AstType.Bool;
-                return;
-
-            default:
-                throw new SemanticException($"Unsupported unary operator '{node.Operator}'", node.Position);
-        }
+            UnaryOperator.Plus or UnaryOperator.Minus => CheckNumericUnary(node, operandType),
+            UnaryOperator.Not => CheckLogicalNot(node, operandType),
+            _ => throw new SemanticException($"Unsupported unary operator '{node.Operator}'", node.Position),
+        };
     }
 
     public override void Visit(BinaryExpression node)
@@ -166,75 +144,20 @@ internal sealed class TypeCheckingPass : AbstractPass
         AstType leftType = GetResultType(node.Left);
         AstType rightType = GetResultType(node.Right);
 
-        switch (node.Operator)
+        node.ResultType = node.Operator switch
         {
-            case BinaryOperator.Add:
-            case BinaryOperator.Subtract:
-            case BinaryOperator.Multiply:
-            case BinaryOperator.Divide:
-                if (!SemanticContext.IsNumericType(leftType) || leftType != rightType)
-                {
-                    throw new SemanticException(
-                        $"Arithmetic operator '{node.Operator}' requires matching numeric operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = leftType;
-                return;
-
-            case BinaryOperator.Modulo:
-                if (leftType != AstType.Int || rightType != AstType.Int)
-                {
-                    throw new SemanticException(
-                        $"Operator '%' is only allowed for 'int' operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = AstType.Int;
-                return;
-
-            case BinaryOperator.Less:
-            case BinaryOperator.LessOrEqual:
-            case BinaryOperator.Greater:
-            case BinaryOperator.GreaterOrEqual:
-                if (!SemanticContext.IsNumericType(leftType) || leftType != rightType)
-                {
-                    throw new SemanticException(
-                        $"Comparison operator '{node.Operator}' requires matching numeric operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = AstType.Bool;
-                return;
-
-            case BinaryOperator.Equal:
-            case BinaryOperator.NotEqual:
-                if (!SemanticContext.IsValueType(leftType) || leftType != rightType)
-                {
-                    throw new SemanticException(
-                        $"Equality operator '{node.Operator}' requires matching value operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = AstType.Bool;
-                return;
-
-            case BinaryOperator.And:
-            case BinaryOperator.Or:
-            case BinaryOperator.Xor:
-                if (leftType != AstType.Bool || rightType != AstType.Bool)
-                {
-                    throw new SemanticException(
-                        $"Logical operator '{node.Operator}' requires 'bool' operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
-                        node.Position);
-                }
-
-                node.ResultType = AstType.Bool;
-                return;
-
-            default:
-                throw new SemanticException($"Unsupported binary operator '{node.Operator}'", node.Position);
-        }
+            BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide =>
+                CheckArithmeticBinary(node, leftType, rightType),
+            BinaryOperator.Modulo =>
+                CheckModuloBinary(node, leftType, rightType),
+            BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual =>
+                CheckComparisonBinary(node, leftType, rightType),
+            BinaryOperator.Equal or BinaryOperator.NotEqual =>
+                CheckEqualityBinary(node, leftType, rightType),
+            BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Xor =>
+                CheckLogicalBinary(node, leftType, rightType),
+            _ => throw new SemanticException($"Unsupported binary operator '{node.Operator}'", node.Position),
+        };
     }
 
     public override void Visit(CallExpression node)
@@ -273,6 +196,90 @@ internal sealed class TypeCheckingPass : AbstractPass
         }
     }
 
+    private static AstType CheckNumericUnary(UnaryExpression node, AstType operandType)
+    {
+        if (!SemanticContext.IsNumericType(operandType))
+        {
+            throw new SemanticException(
+                $"Unary operator '{node.Operator}' requires a numeric operand, got '{SemanticContext.FormatType(operandType)}'",
+                node.Position);
+        }
+
+        return operandType;
+    }
+
+    private static AstType CheckLogicalNot(UnaryExpression node, AstType operandType)
+    {
+        if (operandType != AstType.Bool)
+        {
+            throw new SemanticException(
+                $"Logical operator '!' requires a 'bool' operand, got '{SemanticContext.FormatType(operandType)}'",
+                node.Position);
+        }
+
+        return AstType.Bool;
+    }
+
+    private static AstType CheckArithmeticBinary(BinaryExpression node, AstType leftType, AstType rightType)
+    {
+        if (!SemanticContext.IsNumericType(leftType) || leftType != rightType)
+        {
+            throw new SemanticException(
+                $"Arithmetic operator '{node.Operator}' requires matching numeric operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
+                node.Position);
+        }
+
+        return leftType;
+    }
+
+    private static AstType CheckModuloBinary(BinaryExpression node, AstType leftType, AstType rightType)
+    {
+        if (leftType != AstType.Int || rightType != AstType.Int)
+        {
+            throw new SemanticException(
+                $"Operator '%' is only allowed for 'int' operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
+                node.Position);
+        }
+
+        return AstType.Int;
+    }
+
+    private static AstType CheckComparisonBinary(BinaryExpression node, AstType leftType, AstType rightType)
+    {
+        if (!SemanticContext.IsNumericType(leftType) || leftType != rightType)
+        {
+            throw new SemanticException(
+                $"Comparison operator '{node.Operator}' requires matching numeric operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
+                node.Position);
+        }
+
+        return AstType.Bool;
+    }
+
+    private static AstType CheckEqualityBinary(BinaryExpression node, AstType leftType, AstType rightType)
+    {
+        if (!SemanticContext.IsValueType(leftType) || leftType != rightType)
+        {
+            throw new SemanticException(
+                $"Equality operator '{node.Operator}' requires matching value operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
+                node.Position);
+        }
+
+        return AstType.Bool;
+    }
+
+    private static AstType CheckLogicalBinary(BinaryExpression node, AstType leftType, AstType rightType)
+    {
+        if (leftType != AstType.Bool || rightType != AstType.Bool)
+        {
+            throw new SemanticException(
+                $"Logical operator '{node.Operator}' requires 'bool' operands, got '{SemanticContext.FormatType(leftType)}' and '{SemanticContext.FormatType(rightType)}'",
+                node.Position);
+        }
+
+        return AstType.Bool;
+    }
+
     private static void ValidateExactArity(CallExpression node, int expected)
     {
         if (node.Arguments.Count != expected)
@@ -304,103 +311,100 @@ internal sealed class TypeCheckingPass : AbstractPass
 
     private static void CheckBuiltinCall(CallExpression node, BuiltinFunctionKind builtin)
     {
-        switch (builtin)
+        node.ResultType = builtin switch
         {
-            case BuiltinFunctionKind.Print:
-                ValidateExactArity(node, 1);
-                AstType printArgType = GetResultType(node.Arguments[0]);
-                if (!SemanticContext.IsValueType(printArgType))
-                {
-                    throw new SemanticException(
-                        $"Function 'print' expects a value of type 'int', 'double', or 'bool', got '{SemanticContext.FormatType(printArgType)}'",
-                        node.Arguments[0].Position);
-                }
+            BuiltinFunctionKind.Print => CheckPrintCall(node),
+            BuiltinFunctionKind.ReadInt => CheckZeroArgBuiltin(node, AstType.Int),
+            BuiltinFunctionKind.ReadDouble => CheckZeroArgBuiltin(node, AstType.Double),
+            BuiltinFunctionKind.Abs => CheckAbsCall(node),
+            BuiltinFunctionKind.Min or BuiltinFunctionKind.Max => CheckMinMaxCall(node),
+            BuiltinFunctionKind.ToInt => CheckConversionCall(node, "toInt", AstType.Double, AstType.Int),
+            BuiltinFunctionKind.ToDouble => CheckConversionCall(node, "toDouble", AstType.Int, AstType.Double),
+            _ => throw new SemanticException($"Unsupported builtin function '{builtin}'", node.Position),
+        };
+    }
 
-                node.ResultType = AstType.Void;
-                return;
+    private static AstType CheckZeroArgBuiltin(CallExpression node, AstType returnType)
+    {
+        ValidateExactArity(node, 0);
+        return returnType;
+    }
 
-            case BuiltinFunctionKind.ReadInt:
-                ValidateExactArity(node, 0);
-                node.ResultType = AstType.Int;
-                return;
-
-            case BuiltinFunctionKind.ReadDouble:
-                ValidateExactArity(node, 0);
-                node.ResultType = AstType.Double;
-                return;
-
-            case BuiltinFunctionKind.Abs:
-                ValidateExactArity(node, 1);
-                AstType absArgType = GetResultType(node.Arguments[0]);
-                if (!SemanticContext.IsNumericType(absArgType))
-                {
-                    throw new SemanticException(
-                        $"Function 'abs' expects a numeric argument, got '{SemanticContext.FormatType(absArgType)}'",
-                        node.Arguments[0].Position);
-                }
-
-                node.ResultType = absArgType;
-                return;
-
-            case BuiltinFunctionKind.Min:
-            case BuiltinFunctionKind.Max:
-                if (node.Arguments.Count < 2)
-                {
-                    throw new SemanticException(
-                        $"Function '{node.Name}' expects at least 2 arguments, got {node.Arguments.Count}",
-                        node.Position);
-                }
-
-                AstType firstType = GetResultType(node.Arguments[0]);
-                if (!SemanticContext.IsNumericType(firstType))
-                {
-                    throw new SemanticException(
-                        $"Function '{node.Name}' expects numeric arguments, got '{SemanticContext.FormatType(firstType)}'",
-                        node.Arguments[0].Position);
-                }
-
-                for (int i = 1; i < node.Arguments.Count; i++)
-                {
-                    AstType argType = GetResultType(node.Arguments[i]);
-                    if (argType != firstType)
-                    {
-                        throw new SemanticException(
-                            $"All arguments of '{node.Name}' must have matching numeric type '{SemanticContext.FormatType(firstType)}', got '{SemanticContext.FormatType(argType)}'",
-                            node.Arguments[i].Position);
-                    }
-                }
-
-                node.ResultType = firstType;
-                return;
-
-            case BuiltinFunctionKind.ToInt:
-                ValidateExactArity(node, 1);
-                AstType toIntArgType = GetResultType(node.Arguments[0]);
-                if (toIntArgType != AstType.Double)
-                {
-                    throw new SemanticException(
-                        $"Function 'toInt' expects a 'double' argument, got '{SemanticContext.FormatType(toIntArgType)}'",
-                        node.Arguments[0].Position);
-                }
-
-                node.ResultType = AstType.Int;
-                return;
-
-            case BuiltinFunctionKind.ToDouble:
-                ValidateExactArity(node, 1);
-                AstType toDoubleArgType = GetResultType(node.Arguments[0]);
-                if (toDoubleArgType != AstType.Int)
-                {
-                    throw new SemanticException(
-                        $"Function 'toDouble' expects an 'int' argument, got '{SemanticContext.FormatType(toDoubleArgType)}'",
-                        node.Arguments[0].Position);
-                }
-
-                node.ResultType = AstType.Double;
-                return;
-
-            default:
-                throw new SemanticException($"Unsupported builtin function '{builtin}'", node.Position);
+    private static AstType CheckPrintCall(CallExpression node)
+    {
+        ValidateExactArity(node, 1);
+        AstType argType = GetResultType(node.Arguments[0]);
+        if (!SemanticContext.IsValueType(argType))
+        {
+            throw new SemanticException(
+                $"Function 'print' expects a value of type 'int', 'double', or 'bool', got '{SemanticContext.FormatType(argType)}'",
+                node.Arguments[0].Position);
         }
+
+        return AstType.Void;
+    }
+
+    private static AstType CheckAbsCall(CallExpression node)
+    {
+        ValidateExactArity(node, 1);
+        AstType argType = GetResultType(node.Arguments[0]);
+        if (!SemanticContext.IsNumericType(argType))
+        {
+            throw new SemanticException(
+                $"Function 'abs' expects a numeric argument, got '{SemanticContext.FormatType(argType)}'",
+                node.Arguments[0].Position);
+        }
+
+        return argType;
+    }
+
+    private static AstType CheckMinMaxCall(CallExpression node)
+    {
+        if (node.Arguments.Count < 2)
+        {
+            throw new SemanticException(
+                $"Function '{node.Name}' expects at least 2 arguments, got {node.Arguments.Count}",
+                node.Position);
+        }
+
+        AstType firstType = GetResultType(node.Arguments[0]);
+        if (!SemanticContext.IsNumericType(firstType))
+        {
+            throw new SemanticException(
+                $"Function '{node.Name}' expects numeric arguments, got '{SemanticContext.FormatType(firstType)}'",
+                node.Arguments[0].Position);
+        }
+
+        for (int i = 1; i < node.Arguments.Count; i++)
+        {
+            AstType argType = GetResultType(node.Arguments[i]);
+            if (argType != firstType)
+            {
+                throw new SemanticException(
+                    $"All arguments of '{node.Name}' must have matching numeric type '{SemanticContext.FormatType(firstType)}', got '{SemanticContext.FormatType(argType)}'",
+                    node.Arguments[i].Position);
+            }
+        }
+
+        return firstType;
+    }
+
+    private static AstType CheckConversionCall(
+        CallExpression node,
+        string name,
+        AstType expectedArgType,
+        AstType returnType)
+    {
+        ValidateExactArity(node, 1);
+        AstType argType = GetResultType(node.Arguments[0]);
+        if (argType != expectedArgType)
+        {
+            string article = expectedArgType == AstType.Int ? "an" : "a";
+            throw new SemanticException(
+                $"Function '{name}' expects {article} '{SemanticContext.FormatType(expectedArgType)}' argument, got '{SemanticContext.FormatType(argType)}'",
+                node.Arguments[0].Position);
+        }
+
+        return returnType;
     }
 }
