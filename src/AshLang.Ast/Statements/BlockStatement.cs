@@ -2,7 +2,8 @@ namespace AshLang.Ast.Statements;
 
 public sealed class BlockStatement : Statement
 {
-    public BlockStatement(IReadOnlyList<AstNode> items)
+    public BlockStatement(IReadOnlyList<AstNode> items, SourcePosition position)
+        : base(position)
     {
         Items = items;
     }

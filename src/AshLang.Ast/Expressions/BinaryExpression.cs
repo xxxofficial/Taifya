@@ -2,7 +2,8 @@ namespace AshLang.Ast.Expressions;
 
 public sealed class BinaryExpression : Expression
 {
-    public BinaryExpression(Expression left, BinaryOperator op, Expression right)
+    public BinaryExpression(Expression left, BinaryOperator op, Expression right, SourcePosition position)
+        : base(position)
     {
         Left = left;
         Operator = op;

@@ -92,19 +92,22 @@ public class LexerTests
                 ]
             },
             {
-                "if else while for in true false null new this",
+                "if else while for break continue in true false null new this double",
                 [
                     new Token(TokenType.If, "if", 1, 1),
                     new Token(TokenType.Else, "else", 1, 4),
                     new Token(TokenType.While, "while", 1, 9),
                     new Token(TokenType.For, "for", 1, 15),
-                    new Token(TokenType.In, "in", 1, 19),
-                    new Token(TokenType.True, "true", 1, 22),
-                    new Token(TokenType.False, "false", 1, 27),
-                    new Token(TokenType.Null, "null", 1, 33),
-                    new Token(TokenType.New, "new", 1, 38),
-                    new Token(TokenType.This, "this", 1, 42),
-                    new Token(TokenType.EndOfFile, "", 1, 46),
+                    new Token(TokenType.Break, "break", 1, 19),
+                    new Token(TokenType.Continue, "continue", 1, 25),
+                    new Token(TokenType.In, "in", 1, 34),
+                    new Token(TokenType.True, "true", 1, 37),
+                    new Token(TokenType.False, "false", 1, 42),
+                    new Token(TokenType.Null, "null", 1, 48),
+                    new Token(TokenType.New, "new", 1, 53),
+                    new Token(TokenType.This, "this", 1, 57),
+                    new Token(TokenType.Double, "double", 1, 62),
+                    new Token(TokenType.EndOfFile, "", 1, 68),
                 ]
             },
         };
@@ -122,6 +125,16 @@ public class LexerTests
                     new Token(TokenType.IntegerLiteral, "100", 1, 5),
                     new Token(TokenType.IntegerLiteral, "2147483647", 1, 9),
                     new Token(TokenType.EndOfFile, "", 1, 19),
+                ]
+            },
+            {
+                "0.0 0.5 3.14 120.75",
+                [
+                    new Token(TokenType.DoubleLiteral, "0.0", 1, 1),
+                    new Token(TokenType.DoubleLiteral, "0.5", 1, 5),
+                    new Token(TokenType.DoubleLiteral, "3.14", 1, 9),
+                    new Token(TokenType.DoubleLiteral, "120.75", 1, 14),
+                    new Token(TokenType.EndOfFile, "", 1, 20),
                 ]
             },
             {
@@ -242,23 +255,24 @@ public class LexerTests
                 ]
             },
             {
-                "+ - * / . [ ] ( ) { } , ; ->",
+                "+ - * / % . [ ] ( ) { } , ; ->",
                 [
                     new Token(TokenType.Plus, "+", 1, 1),
                     new Token(TokenType.Minus, "-", 1, 3),
                     new Token(TokenType.Multiply, "*", 1, 5),
                     new Token(TokenType.Divide, "/", 1, 7),
-                    new Token(TokenType.Dot, ".", 1, 9),
-                    new Token(TokenType.LeftBracket, "[", 1, 11),
-                    new Token(TokenType.RightBracket, "]", 1, 13),
-                    new Token(TokenType.LeftParen, "(", 1, 15),
-                    new Token(TokenType.RightParen, ")", 1, 17),
-                    new Token(TokenType.LeftBrace, "{", 1, 19),
-                    new Token(TokenType.RightBrace, "}", 1, 21),
-                    new Token(TokenType.Comma, ",", 1, 23),
-                    new Token(TokenType.Semicolon, ";", 1, 25),
-                    new Token(TokenType.Arrow, "->", 1, 27),
-                    new Token(TokenType.EndOfFile, "", 1, 29),
+                    new Token(TokenType.Modulo, "%", 1, 9),
+                    new Token(TokenType.Dot, ".", 1, 11),
+                    new Token(TokenType.LeftBracket, "[", 1, 13),
+                    new Token(TokenType.RightBracket, "]", 1, 15),
+                    new Token(TokenType.LeftParen, "(", 1, 17),
+                    new Token(TokenType.RightParen, ")", 1, 19),
+                    new Token(TokenType.LeftBrace, "{", 1, 21),
+                    new Token(TokenType.RightBrace, "}", 1, 23),
+                    new Token(TokenType.Comma, ",", 1, 25),
+                    new Token(TokenType.Semicolon, ";", 1, 27),
+                    new Token(TokenType.Arrow, "->", 1, 29),
+                    new Token(TokenType.EndOfFile, "", 1, 31),
                 ]
             },
             {
@@ -335,8 +349,11 @@ public class LexerTests
             { "_badName", "Unexpected character '_' at 1:1", 1, 1 },
             { "привет", "Unexpected character 'п' at 1:1", 1, 1 },
             { "01", "Leading zero in integer literal '01' at 1:1", 1, 1 },
+            { "01.5", "Leading zero in double literal '01.5' at 1:1", 1, 1 },
             { "2147483648", "Integer literal overflow '2147483648' at 1:1", 1, 1 },
-            { "1.5", "Invalid number literal at 1:1", 1, 1 },
+            { "1.", "Invalid number literal at 1:1", 1, 1 },
+            { "1.2.3", "Invalid number literal at 1:1", 1, 1 },
+            { "1.5a", "Invalid number literal at 1:1", 1, 1 },
             { "0x12", "Invalid number literal at 1:1", 1, 1 },
             { "12_3", "Invalid number literal at 1:1", 1, 1 },
             { "\"unterminated", "Unterminated string literal at 1:1", 1, 1 },

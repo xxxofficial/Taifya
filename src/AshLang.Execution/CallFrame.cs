@@ -1,22 +1,18 @@
-using AshLang.Ast;
-
 namespace AshLang.Execution;
 
 public sealed class CallFrame
 {
-    public CallFrame(AstType returnType)
+    public CallFrame()
     {
-        ReturnType = returnType;
         CurrentScope = new Scope();
+        ReturnValue = RuntimeValue.Void;
     }
-
-    public AstType ReturnType { get; }
 
     public Scope CurrentScope { get; private set; }
 
-    public bool HasReturned { get; private set; }
+    public ControlFlowState FlowState { get; private set; }
 
-    public int? ReturnValue { get; private set; }
+    public RuntimeValue ReturnValue { get; private set; }
 
     public void EnterScope()
     {
@@ -29,9 +25,24 @@ public sealed class CallFrame
             ?? throw new InvalidOperationException("Cannot exit the root scope of a call frame.");
     }
 
-    public void SetReturn(int? value)
+    public void SetReturn(RuntimeValue value)
     {
-        HasReturned = true;
+        FlowState = ControlFlowState.Returning;
         ReturnValue = value;
+    }
+
+    public void SetBreak()
+    {
+        FlowState = ControlFlowState.Breaking;
+    }
+
+    public void SetContinue()
+    {
+        FlowState = ControlFlowState.Continuing;
+    }
+
+    public void ResetFlow()
+    {
+        FlowState = ControlFlowState.Normal;
     }
 }

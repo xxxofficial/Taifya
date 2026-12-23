@@ -2,7 +2,8 @@ namespace AshLang.Ast.Expressions;
 
 public sealed class IntegerLiteralExpression : Expression
 {
-    public IntegerLiteralExpression(int value)
+    public IntegerLiteralExpression(int value, SourcePosition position)
+        : base(position)
     {
         Value = value;
     }

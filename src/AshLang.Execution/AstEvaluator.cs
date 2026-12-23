@@ -8,12 +8,10 @@ namespace AshLang.Execution;
 public sealed class AstEvaluator : IAstVisitor
 {
     private const int MaxCallDepth = 1000;
-    private const string EntryPointName = "maz";
 
     private readonly IEnvironment _environment;
-    private readonly Stack<int?> _values = new();
+    private readonly Stack<RuntimeValue> _values = new();
     private readonly Stack<CallFrame> _callStack = new();
-    private readonly Dictionary<string, FunctionDeclaration> _functions = new(StringComparer.Ordinal);
 
     public AstEvaluator(IEnvironment environment)
     {
@@ -37,32 +35,16 @@ public sealed class AstEvaluator : IAstVisitor
     {
         _values.Clear();
         _callStack.Clear();
-        _functions.Clear();
 
         program.Accept(this);
 
-        return PopInt();
+        return PopValue().AsInt();
     }
 
     public void Visit(ProgramNode node)
     {
-        foreach (FunctionDeclaration function in node.Functions)
-        {
-            if (!_functions.TryAdd(function.Name, function))
-            {
-                throw new InvalidOperationException($"Function '{function.Name}' is already declared.");
-            }
-        }
-
-        if (!_functions.TryGetValue(EntryPointName, out FunctionDeclaration? entryPoint))
-        {
-            throw new InvalidOperationException($"Entry point function '{EntryPointName}' was not found.");
-        }
-
-        if (entryPoint.Parameters.Count != 0 || entryPoint.ReturnType != AstType.Int)
-        {
-            throw new InvalidOperationException($"Entry point must have signature 'func {EntryPointName}() -> int'.");
-        }
+        FunctionDeclaration entryPoint = node.EntryPoint
+            ?? throw new InvalidOperationException("Program must pass semantic analysis before evaluation.");
 
         entryPoint.Accept(this);
     }
@@ -71,10 +53,10 @@ public sealed class AstEvaluator : IAstVisitor
     {
         if (_callStack.Count >= MaxCallDepth)
         {
-            throw new InvalidOperationException("Maximum recursion depth exceeded.");
+            throw new RuntimeException("Maximum recursion depth exceeded", node.Position);
         }
 
-        CallFrame frame = new(node.ReturnType);
+        CallFrame frame = new();
         _callStack.Push(frame);
 
         try
@@ -86,9 +68,9 @@ public sealed class AstEvaluator : IAstVisitor
 
             ExecuteBlockItems(node.Body.Items, frame);
 
-            if (node.ReturnType == AstType.Int && !frame.HasReturned)
+            if (node.ReturnType != AstType.Void && frame.FlowState != ControlFlowState.Returning)
             {
-                throw new InvalidOperationException($"Function '{node.Name}' did not return a value.");
+                throw new RuntimeException($"Function '{node.Name}' did not return a value", node.Position);
             }
 
             _values.Push(frame.ReturnValue);
@@ -101,23 +83,20 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(ParameterDeclaration node)
     {
-        ValidateVariableType(node.Type);
-        int value = PopInt();
-        CurrentFrame.CurrentScope.Declare(node.Name, value);
+        RuntimeValue value = PopValue();
+        CurrentFrame.CurrentScope.Declare(node.Name, value, node.Position);
     }
 
     public void Visit(VariableDeclaration node)
     {
-        ValidateVariableType(node.Type);
-
-        int? initialValue = null;
+        RuntimeValue? initialValue = null;
         if (node.Initializer is not null)
         {
             node.Initializer.Accept(this);
-            initialValue = PopInt();
+            initialValue = PopValue();
         }
 
-        CurrentFrame.CurrentScope.Declare(node.Name, initialValue);
+        CurrentFrame.CurrentScope.Declare(node.Name, initialValue, node.Position);
     }
 
     public void Visit(BlockStatement node)
@@ -138,61 +117,164 @@ public sealed class AstEvaluator : IAstVisitor
     public void Visit(AssignmentStatement node)
     {
         node.Value.Accept(this);
-        int value = PopInt();
-        CurrentFrame.CurrentScope.Assign(node.Name, value);
+        RuntimeValue value = PopValue();
+        CurrentFrame.CurrentScope.Assign(node.Name, value, node.Position);
     }
 
     public void Visit(ExpressionStatement node)
     {
         node.Expression.Accept(this);
-        EnsureStackNotEmpty();
-        _ = _values.Pop();
+        _ = PopValue();
     }
 
     public void Visit(ReturnStatement node)
     {
         CallFrame frame = CurrentFrame;
 
-        if (frame.ReturnType == AstType.Void)
+        if (node.Expression is null)
         {
-            if (node.Expression is not null)
-            {
-                throw new InvalidOperationException("Void function cannot return a value.");
-            }
-
-            frame.SetReturn(null);
+            frame.SetReturn(RuntimeValue.Void);
             return;
         }
 
-        if (node.Expression is null)
-        {
-            throw new InvalidOperationException("Function returning 'int' must return a value.");
-        }
-
         node.Expression.Accept(this);
-        frame.SetReturn(PopInt());
+        frame.SetReturn(PopValue());
+    }
+
+    public void Visit(IfStatement node)
+    {
+        node.Condition.Accept(this);
+        if (PopValue().AsBool())
+        {
+            node.ThenBranch.Accept(this);
+        }
+        else
+        {
+            node.ElseBranch?.Accept(this);
+        }
+    }
+
+    public void Visit(WhileStatement node)
+    {
+        CallFrame frame = CurrentFrame;
+
+        while (true)
+        {
+            node.Condition.Accept(this);
+            if (!PopValue().AsBool())
+            {
+                break;
+            }
+
+            node.Body.Accept(this);
+
+            if (frame.FlowState == ControlFlowState.Breaking)
+            {
+                frame.ResetFlow();
+                break;
+            }
+
+            if (frame.FlowState == ControlFlowState.Continuing)
+            {
+                frame.ResetFlow();
+                continue;
+            }
+
+            if (frame.FlowState == ControlFlowState.Returning)
+            {
+                break;
+            }
+        }
+    }
+
+    public void Visit(ForStatement node)
+    {
+        CallFrame frame = CurrentFrame;
+        frame.EnterScope();
+
+        try
+        {
+            node.Initializer?.Accept(this);
+
+            while (true)
+            {
+                if (node.Condition is not null)
+                {
+                    node.Condition.Accept(this);
+                    if (!PopValue().AsBool())
+                    {
+                        break;
+                    }
+                }
+
+                node.Body.Accept(this);
+
+                if (frame.FlowState == ControlFlowState.Breaking)
+                {
+                    frame.ResetFlow();
+                    break;
+                }
+
+                if (frame.FlowState == ControlFlowState.Returning)
+                {
+                    break;
+                }
+
+                if (frame.FlowState == ControlFlowState.Continuing)
+                {
+                    frame.ResetFlow();
+                }
+
+                node.Iterator?.Accept(this);
+            }
+        }
+        finally
+        {
+            frame.ExitScope();
+        }
+    }
+
+    public void Visit(BreakStatement node)
+    {
+        CurrentFrame.SetBreak();
+    }
+
+    public void Visit(ContinueStatement node)
+    {
+        CurrentFrame.SetContinue();
     }
 
     public void Visit(IntegerLiteralExpression node)
     {
-        _values.Push(node.Value);
+        _values.Push(RuntimeValue.FromInt(node.Value));
+    }
+
+    public void Visit(DoubleLiteralExpression node)
+    {
+        _values.Push(RuntimeValue.FromDouble(node.Value));
+    }
+
+    public void Visit(BooleanLiteralExpression node)
+    {
+        _values.Push(RuntimeValue.FromBool(node.Value));
     }
 
     public void Visit(VariableExpression node)
     {
-        int value = CurrentFrame.CurrentScope.Read(node.Name);
+        RuntimeValue value = CurrentFrame.CurrentScope.Read(node.Name, node.Position);
         _values.Push(value);
     }
 
     public void Visit(UnaryExpression node)
     {
         node.Operand.Accept(this);
-        int operand = PopInt();
+        RuntimeValue operand = PopValue();
 
-        int result = node.Operator switch
+        RuntimeValue result = node.Operator switch
         {
             UnaryOperator.Plus => operand,
-            UnaryOperator.Minus => checked(-operand),
+            UnaryOperator.Minus => EvaluateUnaryMinus(operand, node.Position),
+            UnaryOperator.Not => RuntimeValue.FromBool(!operand.AsBool()),
             _ => throw new InvalidOperationException($"Unsupported unary operator '{node.Operator}'."),
         };
 
@@ -201,79 +283,233 @@ public sealed class AstEvaluator : IAstVisitor
 
     public void Visit(BinaryExpression node)
     {
+        if (node.Operator == BinaryOperator.And)
+        {
+            node.Left.Accept(this);
+            if (!PopValue().AsBool())
+            {
+                _values.Push(RuntimeValue.FromBool(false));
+                return;
+            }
+
+            node.Right.Accept(this);
+            _values.Push(RuntimeValue.FromBool(PopValue().AsBool()));
+            return;
+        }
+
+        if (node.Operator == BinaryOperator.Or)
+        {
+            node.Left.Accept(this);
+            if (PopValue().AsBool())
+            {
+                _values.Push(RuntimeValue.FromBool(true));
+                return;
+            }
+
+            node.Right.Accept(this);
+            _values.Push(RuntimeValue.FromBool(PopValue().AsBool()));
+            return;
+        }
+
         node.Left.Accept(this);
-        ValidateValueIsInt();
         node.Right.Accept(this);
 
-        int right = PopInt();
-        int left = PopInt();
+        RuntimeValue right = PopValue();
+        RuntimeValue left = PopValue();
 
-        int result = node.Operator switch
-        {
-            BinaryOperator.Add => checked(left + right),
-            BinaryOperator.Subtract => checked(left - right),
-            BinaryOperator.Multiply => checked(left * right),
-            BinaryOperator.Divide => checked(left / right),
-            _ => throw new InvalidOperationException($"Unsupported binary operator '{node.Operator}'."),
-        };
-
+        RuntimeValue result = EvaluateStrictBinary(left, node.Operator, right, node.Position);
         _values.Push(result);
     }
 
     public void Visit(CallExpression node)
     {
-        if (_functions.TryGetValue(node.Name, out FunctionDeclaration? userFunction))
+        if (node.ResolvedFunction is not null)
         {
-            ValidateExactArity(node.Name, node.Arguments.Count, userFunction.Parameters.Count);
             PushEvaluatedArguments(node.Arguments);
-            userFunction.Accept(this);
+            node.ResolvedFunction.Accept(this);
             return;
         }
 
-        EvaluateBuiltin(node);
+        if (node.ResolvedBuiltin is BuiltinFunctionKind builtin)
+        {
+            EvaluateBuiltin(node, builtin);
+            return;
+        }
+
+        throw new InvalidOperationException($"Call target '{node.Name}' was not resolved by semantic analysis.");
     }
 
-    private static void ValidateVariableType(AstType type)
+    private static RuntimeValue EvaluateUnaryMinus(RuntimeValue operand, SourcePosition position)
     {
-        if (type != AstType.Int)
+        if (operand.Type == AstType.Double)
         {
-            throw new InvalidOperationException($"Type '{type}' cannot be used for a variable or parameter.");
+            return RuntimeValue.FromDouble(-operand.AsDouble());
+        }
+
+        try
+        {
+            return RuntimeValue.FromInt(checked(-operand.AsInt()));
+        }
+        catch (OverflowException ex)
+        {
+            throw new RuntimeException("Integer overflow", position, ex);
         }
     }
 
-    private static void ValidateExactArity(string name, int actual, int expected)
+    private static RuntimeValue EvaluateStrictBinary(
+        RuntimeValue left,
+        BinaryOperator op,
+        RuntimeValue right,
+        SourcePosition position)
     {
-        if (actual != expected)
+        if (op == BinaryOperator.Xor)
         {
-            throw new InvalidOperationException(
-                $"Function '{name}' expects {expected} argument(s), got {actual}.");
+            return RuntimeValue.FromBool(left.AsBool() ^ right.AsBool());
+        }
+
+        if (op is BinaryOperator.Equal or BinaryOperator.NotEqual)
+        {
+            bool areEqual = left.Type switch
+            {
+                AstType.Int => left.AsInt() == right.AsInt(),
+                AstType.Double => left.AsDouble() == right.AsDouble(),
+                AstType.Bool => left.AsBool() == right.AsBool(),
+                _ => throw new InvalidOperationException($"Unsupported equality type '{left.Type}'."),
+            };
+
+            return RuntimeValue.FromBool(op == BinaryOperator.Equal ? areEqual : !areEqual);
+        }
+
+        if (left.Type == AstType.Double)
+        {
+            return EvaluateDoubleBinary(left.AsDouble(), op, right.AsDouble(), position);
+        }
+
+        return EvaluateIntBinary(left.AsInt(), op, right.AsInt(), position);
+    }
+
+    private static RuntimeValue EvaluateIntBinary(int left, BinaryOperator op, int right, SourcePosition position)
+    {
+        try
+        {
+            return op switch
+            {
+                BinaryOperator.Add => RuntimeValue.FromInt(checked(left + right)),
+                BinaryOperator.Subtract => RuntimeValue.FromInt(checked(left - right)),
+                BinaryOperator.Multiply => RuntimeValue.FromInt(checked(left * right)),
+                BinaryOperator.Divide => RuntimeValue.FromInt(checked(left / right)),
+                BinaryOperator.Modulo => RuntimeValue.FromInt(checked(left % right)),
+                BinaryOperator.Less => RuntimeValue.FromBool(left < right),
+                BinaryOperator.LessOrEqual => RuntimeValue.FromBool(left <= right),
+                BinaryOperator.Greater => RuntimeValue.FromBool(left > right),
+                BinaryOperator.GreaterOrEqual => RuntimeValue.FromBool(left >= right),
+                _ => throw new InvalidOperationException($"Unsupported int binary operator '{op}'."),
+            };
+        }
+        catch (DivideByZeroException ex)
+        {
+            throw new RuntimeException("Division by zero", position, ex);
+        }
+        catch (OverflowException ex)
+        {
+            throw new RuntimeException("Integer overflow", position, ex);
         }
     }
 
-    private static void ValidateMinimumArity(string name, int actual, int minimum)
+    private static RuntimeValue EvaluateDoubleBinary(double left, BinaryOperator op, double right, SourcePosition position)
     {
-        if (actual < minimum)
+        if (op == BinaryOperator.Divide && right == 0.0)
         {
-            throw new InvalidOperationException(
-                $"Function '{name}' expects at least {minimum} arguments, got {actual}.");
+            throw new RuntimeException("Division by zero", position);
+        }
+
+        switch (op)
+        {
+            case BinaryOperator.Add:
+                return RuntimeValue.FromDouble(EnsureFinite(left + right, position));
+            case BinaryOperator.Subtract:
+                return RuntimeValue.FromDouble(EnsureFinite(left - right, position));
+            case BinaryOperator.Multiply:
+                return RuntimeValue.FromDouble(EnsureFinite(left * right, position));
+            case BinaryOperator.Divide:
+                return RuntimeValue.FromDouble(EnsureFinite(left / right, position));
+            case BinaryOperator.Less:
+                return RuntimeValue.FromBool(left < right);
+            case BinaryOperator.LessOrEqual:
+                return RuntimeValue.FromBool(left <= right);
+            case BinaryOperator.Greater:
+                return RuntimeValue.FromBool(left > right);
+            case BinaryOperator.GreaterOrEqual:
+                return RuntimeValue.FromBool(left >= right);
+            default:
+                throw new InvalidOperationException($"Unsupported double binary operator '{op}'.");
         }
     }
 
-    private static int EvaluateExtremum(int[] args, Func<int, int, int> selector)
+    private static double EnsureFinite(double value, SourcePosition position)
     {
-        int result = args[0];
+        if (!double.IsFinite(value))
+        {
+            throw new RuntimeException("Floating-point overflow", position);
+        }
+
+        return value;
+    }
+
+    private static RuntimeValue EvaluateAbs(RuntimeValue argument, SourcePosition position)
+    {
+        if (argument.Type == AstType.Double)
+        {
+            double value = Math.Abs(argument.AsDouble());
+            return RuntimeValue.FromDouble(value == 0.0 ? 0.0 : value);
+        }
+
+        try
+        {
+            return RuntimeValue.FromInt(Math.Abs(argument.AsInt()));
+        }
+        catch (OverflowException ex)
+        {
+            throw new RuntimeException("Integer overflow", position, ex);
+        }
+    }
+
+    private static RuntimeValue EvaluateExtremum(
+        RuntimeValue[] args,
+        Func<int, int, int> intSelector,
+        Func<double, double, double> doubleSelector)
+    {
+        if (args[0].Type == AstType.Double)
+        {
+            double result = args[0].AsDouble();
+            for (int i = 1; i < args.Length; i++)
+            {
+                result = doubleSelector(result, args[i].AsDouble());
+            }
+
+            return RuntimeValue.FromDouble(result);
+        }
+
+        int intResult = args[0].AsInt();
         for (int i = 1; i < args.Length; i++)
         {
-            result = selector(result, args[i]);
+            intResult = intSelector(intResult, args[i].AsInt());
         }
 
-        return result;
+        return RuntimeValue.FromInt(intResult);
     }
 
-    private static int UnwrapInt(int? value)
+    private static RuntimeValue EvaluateToInt(RuntimeValue argument, SourcePosition position)
     {
-        return value
-            ?? throw new InvalidOperationException("Void expression cannot be used as an integer value.");
+        double value = argument.AsDouble();
+        try
+        {
+            return RuntimeValue.FromInt(checked((int)value));
+        }
+        catch (OverflowException ex)
+        {
+            throw new RuntimeException("Conversion to 'int' overflowed", position, ex);
+        }
     }
 
     private void ExecuteBlockItems(IReadOnlyList<AstNode> items, CallFrame frame)
@@ -281,49 +517,103 @@ public sealed class AstEvaluator : IAstVisitor
         foreach (AstNode item in items)
         {
             item.Accept(this);
-            if (frame.HasReturned)
+            if (frame.FlowState != ControlFlowState.Normal)
             {
                 break;
             }
         }
     }
 
-    private void EvaluateBuiltin(CallExpression node)
+    private void EvaluateBuiltin(CallExpression node, BuiltinFunctionKind builtin)
     {
-        switch (node.Name)
+        switch (builtin)
         {
-            case "print":
-                ValidateExactArity(node.Name, node.Arguments.Count, 1);
-                int[] printArgs = EvaluateArguments(node.Arguments);
-                _environment.Print(printArgs[0]);
-                _values.Push(null);
+            case BuiltinFunctionKind.Print:
+                RuntimeValue[] printArgs = EvaluateArguments(node.Arguments);
+                PrintValue(printArgs[0]);
+                _values.Push(RuntimeValue.Void);
                 return;
 
-            case "readInt":
-                ValidateExactArity(node.Name, node.Arguments.Count, 0);
-                _values.Push(_environment.ReadInt());
+            case BuiltinFunctionKind.ReadInt:
+                _values.Push(RuntimeValue.FromInt(ReadIntChecked(node.Position)));
                 return;
 
-            case "abs":
-                ValidateExactArity(node.Name, node.Arguments.Count, 1);
-                int[] absArgs = EvaluateArguments(node.Arguments);
-                _values.Push(Math.Abs(absArgs[0]));
+            case BuiltinFunctionKind.ReadDouble:
+                _values.Push(RuntimeValue.FromDouble(ReadDoubleChecked(node.Position)));
                 return;
 
-            case "min":
-                ValidateMinimumArity(node.Name, node.Arguments.Count, 2);
-                int[] minArgs = EvaluateArguments(node.Arguments);
-                _values.Push(EvaluateExtremum(minArgs, Math.Min));
+            case BuiltinFunctionKind.Abs:
+                RuntimeValue[] absArgs = EvaluateArguments(node.Arguments);
+                _values.Push(EvaluateAbs(absArgs[0], node.Position));
                 return;
 
-            case "max":
-                ValidateMinimumArity(node.Name, node.Arguments.Count, 2);
-                int[] maxArgs = EvaluateArguments(node.Arguments);
-                _values.Push(EvaluateExtremum(maxArgs, Math.Max));
+            case BuiltinFunctionKind.Min:
+                RuntimeValue[] minArgs = EvaluateArguments(node.Arguments);
+                _values.Push(EvaluateExtremum(minArgs, Math.Min, Math.Min));
+                return;
+
+            case BuiltinFunctionKind.Max:
+                RuntimeValue[] maxArgs = EvaluateArguments(node.Arguments);
+                _values.Push(EvaluateExtremum(maxArgs, Math.Max, Math.Max));
+                return;
+
+            case BuiltinFunctionKind.ToInt:
+                RuntimeValue[] toIntArgs = EvaluateArguments(node.Arguments);
+                _values.Push(EvaluateToInt(toIntArgs[0], node.Position));
+                return;
+
+            case BuiltinFunctionKind.ToDouble:
+                RuntimeValue[] toDoubleArgs = EvaluateArguments(node.Arguments);
+                _values.Push(RuntimeValue.FromDouble(toDoubleArgs[0].AsInt()));
                 return;
 
             default:
-                throw new InvalidOperationException($"Unknown function '{node.Name}'.");
+                throw new InvalidOperationException($"Unsupported builtin function '{builtin}'.");
+        }
+    }
+
+    private int ReadIntChecked(SourcePosition position)
+    {
+        try
+        {
+            return _environment.ReadInt();
+        }
+        catch (Exception ex) when (ex is EndOfStreamException or FormatException or OverflowException)
+        {
+            throw new RuntimeException(ex.Message, position, ex);
+        }
+    }
+
+    private double ReadDoubleChecked(SourcePosition position)
+    {
+        try
+        {
+            return _environment.ReadDouble();
+        }
+        catch (Exception ex) when (ex is EndOfStreamException or FormatException or OverflowException)
+        {
+            throw new RuntimeException(ex.Message, position, ex);
+        }
+    }
+
+    private void PrintValue(RuntimeValue value)
+    {
+        switch (value.Type)
+        {
+            case AstType.Int:
+                _environment.Print(value.AsInt());
+                return;
+
+            case AstType.Double:
+                _environment.Print(value.AsDouble());
+                return;
+
+            case AstType.Bool:
+                _environment.Print(value.AsBool());
+                return;
+
+            default:
+                throw new InvalidOperationException($"Cannot print value of type '{value.Type}'.");
         }
     }
 
@@ -332,40 +622,29 @@ public sealed class AstEvaluator : IAstVisitor
         foreach (Expression argument in arguments)
         {
             argument.Accept(this);
-            ValidateValueIsInt();
         }
     }
 
-    private int[] EvaluateArguments(IReadOnlyList<Expression> arguments)
+    private RuntimeValue[] EvaluateArguments(IReadOnlyList<Expression> arguments)
     {
         PushEvaluatedArguments(arguments);
 
-        int[] values = new int[arguments.Count];
+        RuntimeValue[] values = new RuntimeValue[arguments.Count];
         for (int i = values.Length - 1; i >= 0; i--)
         {
-            values[i] = PopInt();
+            values[i] = PopValue();
         }
 
         return values;
     }
 
-    private void EnsureStackNotEmpty()
+    private RuntimeValue PopValue()
     {
         if (_values.Count == 0)
         {
             throw new InvalidOperationException("Evaluation stack is empty.");
         }
-    }
 
-    private void ValidateValueIsInt()
-    {
-        EnsureStackNotEmpty();
-        _ = UnwrapInt(_values.Peek());
-    }
-
-    private int PopInt()
-    {
-        EnsureStackNotEmpty();
-        return UnwrapInt(_values.Pop());
+        return _values.Pop();
     }
 }

@@ -8,15 +8,14 @@ public sealed class FunctionDeclaration : Declaration
         string name,
         IReadOnlyList<ParameterDeclaration> parameters,
         AstType returnType,
-        BlockStatement body)
+        BlockStatement body,
+        SourcePosition position)
+        : base(name, position)
     {
-        Name = name;
         Parameters = parameters;
         ReturnType = returnType;
         Body = body;
     }
-
-    public string Name { get; }
 
     public IReadOnlyList<ParameterDeclaration> Parameters { get; }
 

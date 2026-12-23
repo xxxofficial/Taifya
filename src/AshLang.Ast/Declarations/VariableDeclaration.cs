@@ -4,14 +4,12 @@ namespace AshLang.Ast.Declarations;
 
 public sealed class VariableDeclaration : Declaration
 {
-    public VariableDeclaration(string name, AstType type, Expression? initializer)
+    public VariableDeclaration(string name, AstType type, Expression? initializer, SourcePosition position)
+        : base(name, position)
     {
-        Name = name;
         Type = type;
         Initializer = initializer;
     }
-
-    public string Name { get; }
 
     public AstType Type { get; }
 

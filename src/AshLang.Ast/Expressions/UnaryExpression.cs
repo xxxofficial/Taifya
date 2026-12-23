@@ -2,7 +2,8 @@ namespace AshLang.Ast.Expressions;
 
 public sealed class UnaryExpression : Expression
 {
-    public UnaryExpression(UnaryOperator op, Expression operand)
+    public UnaryExpression(UnaryOperator op, Expression operand, SourcePosition position)
+        : base(position)
     {
         Operator = op;
         Operand = operand;

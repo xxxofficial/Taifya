@@ -4,7 +4,8 @@ namespace AshLang.Ast.Statements;
 
 public sealed class ExpressionStatement : Statement
 {
-    public ExpressionStatement(Expression expression)
+    public ExpressionStatement(Expression expression, SourcePosition position)
+        : base(position)
     {
         Expression = expression;
     }

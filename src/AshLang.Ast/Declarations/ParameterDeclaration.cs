@@ -2,13 +2,11 @@ namespace AshLang.Ast.Declarations;
 
 public sealed class ParameterDeclaration : Declaration
 {
-    public ParameterDeclaration(string name, AstType type)
+    public ParameterDeclaration(string name, AstType type, SourcePosition position)
+        : base(name, position)
     {
-        Name = name;
         Type = type;
     }
-
-    public string Name { get; }
 
     public AstType Type { get; }
 

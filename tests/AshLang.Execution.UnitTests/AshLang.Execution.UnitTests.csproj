@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\AshLang.Ast\AshLang.Ast.csproj" />
     <ProjectReference Include="..\..\src\AshLang.Execution\AshLang.Execution.csproj" />
     <ProjectReference Include="..\..\src\AshLang.Parser\AshLang.Parser.csproj" />
+    <ProjectReference Include="..\..\src\AshLang.Semantics\AshLang.Semantics.csproj" />
   </ItemGroup>
 
 </Project>

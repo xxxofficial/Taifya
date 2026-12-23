@@ -1,8 +1,10 @@
+using AshLang.Ast;
+
 namespace AshLang.Execution;
 
 public sealed class Scope
 {
-    private readonly Dictionary<string, int?> _variables = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RuntimeValue?> _variables = new(StringComparer.Ordinal);
 
     public Scope(Scope? parent = null)
     {
@@ -11,29 +13,29 @@ public sealed class Scope
 
     public Scope? Parent { get; }
 
-    public void Declare(string name, int? initialValue)
+    public void Declare(string name, RuntimeValue? initialValue, SourcePosition position)
     {
         if (!_variables.TryAdd(name, initialValue))
         {
-            throw new InvalidOperationException($"Variable '{name}' is already declared in the current scope.");
+            throw new RuntimeException($"Variable '{name}' is already declared in the current scope", position);
         }
     }
 
-    public int Read(string name)
+    public RuntimeValue Read(string name, SourcePosition position)
     {
-        Scope owner = ResolveScope(name);
-        int? value = owner._variables[name];
+        Scope owner = ResolveScope(name, position);
+        RuntimeValue? value = owner._variables[name];
         return value
-            ?? throw new InvalidOperationException($"Variable '{name}' is used before initialization.");
+            ?? throw new RuntimeException($"Variable '{name}' is used before initialization", position);
     }
 
-    public void Assign(string name, int value)
+    public void Assign(string name, RuntimeValue value, SourcePosition position)
     {
-        Scope owner = ResolveScope(name);
+        Scope owner = ResolveScope(name, position);
         owner._variables[name] = value;
     }
 
-    private Scope ResolveScope(string name)
+    private Scope ResolveScope(string name, SourcePosition position)
     {
         Scope? current = this;
         while (current is not null)
@@ -46,6 +48,6 @@ public sealed class Scope
             current = current.Parent;
         }
 
-        throw new InvalidOperationException($"Unknown variable '{name}'.");
+        throw new RuntimeException($"Unknown variable '{name}'", position);
     }
 }

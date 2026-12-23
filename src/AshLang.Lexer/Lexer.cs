@@ -13,6 +13,7 @@ public class Lexer
         { "public", TokenType.Public },
         { "private", TokenType.Private },
         { "int", TokenType.Int },
+        { "double", TokenType.Double },
         { "bool", TokenType.Bool },
         { "string", TokenType.String },
         { "void", TokenType.Void },
@@ -21,6 +22,8 @@ public class Lexer
         { "else", TokenType.Else },
         { "while", TokenType.While },
         { "for", TokenType.For },
+        { "break", TokenType.Break },
+        { "continue", TokenType.Continue },
         { "in", TokenType.In },
         { "true", TokenType.True },
         { "false", TokenType.False },
@@ -142,15 +145,47 @@ public class Lexer
             Advance();
         }
 
+        bool isDouble = false;
+        if (_pos < _text.Length && _text[_pos] == '.')
+        {
+            isDouble = true;
+            Advance();
+            int fractionStart = _pos;
+
+            while (_pos < _text.Length && char.IsAsciiDigit(_text[_pos]))
+            {
+                Advance();
+            }
+
+            if (_pos == fractionStart)
+            {
+                throw new LexerException("Invalid number literal", startLine, startColumn);
+            }
+        }
+
         if (_pos < _text.Length && (IsIdentifierPart(_text[_pos]) || _text[_pos] == '.'))
         {
             throw new LexerException("Invalid number literal", startLine, startColumn);
         }
 
         string lexeme = _text[start.._pos];
-        if (lexeme.Length > 1 && lexeme[0] == '0')
+        int dotIndex = lexeme.IndexOf('.', StringComparison.Ordinal);
+        int integerPartLength = dotIndex >= 0 ? dotIndex : lexeme.Length;
+        if (integerPartLength > 1 && lexeme[0] == '0')
         {
-            throw new LexerException($"Leading zero in integer literal '{lexeme}'", startLine, startColumn);
+            string kind = isDouble ? "double" : "integer";
+            throw new LexerException($"Leading zero in {kind} literal '{lexeme}'", startLine, startColumn);
+        }
+
+        if (isDouble)
+        {
+            if (!double.TryParse(lexeme, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double value)
+                || !double.IsFinite(value))
+            {
+                throw new LexerException($"Double literal overflow '{lexeme}'", startLine, startColumn);
+            }
+
+            return new Token(TokenType.DoubleLiteral, lexeme, startLine, startColumn);
         }
 
         if (!int.TryParse(lexeme, CultureInfo.InvariantCulture, out _))
@@ -273,6 +308,8 @@ public class Lexer
                 return new Token(TokenType.Multiply, "*", startLine, startColumn);
             case '/':
                 return new Token(TokenType.Divide, "/", startLine, startColumn);
+            case '%':
+                return new Token(TokenType.Modulo, "%", startLine, startColumn);
             case '.':
                 return new Token(TokenType.Dot, ".", startLine, startColumn);
             case '[':

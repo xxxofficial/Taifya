@@ -3,13 +3,15 @@
     <Project Path="src/AshLang.Lexer/AshLang.Lexer.csproj" />
     <Project Path="src/AshLang.Parser/AshLang.Parser.csproj" />
     <Project Path="src/AshLang.Ast/AshLang.Ast.csproj" />
+    <Project Path="src/AshLang.Semantics/AshLang.Semantics.csproj" />
     <Project Path="src/AshLang.Execution/AshLang.Execution.csproj" />
     <Project Path="src/AshLang.Interpreter/AshLang.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AshLang.Lexer.UnitTests/AshLang.Lexer.UnitTests.csproj" />
     <Project Path="tests/AshLang.Parser.UnitTests/AshLang.Parser.UnitTests.csproj" />
-    <Project Path="tests/AshLang.Execution.UnitTests/AshLang.Execution.UnitTests.csproj" />  
+    <Project Path="tests/AshLang.Semantics.UnitTests/AshLang.Semantics.UnitTests.csproj" />
+    <Project Path="tests/AshLang.Execution.UnitTests/AshLang.Execution.UnitTests.csproj" />
     <Project Path="tests/AshLang.UnitTests/AshLang.UnitTests.csproj" />
   </Folder>
 </Solution>

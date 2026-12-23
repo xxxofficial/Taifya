@@ -1,6 +1,8 @@
 using AshLang.Ast;
 using AshLang.Execution;
 using AshLang.Lexer;
+using AshLang.Parser;
+using AshLang.Semantics;
 
 using AshParser = AshLang.Parser.Parser;
 
@@ -26,16 +28,33 @@ public static class Program
             string code = File.ReadAllText(args[0]);
             AshParser parser = new(code);
             ProgramNode program = parser.ParseProgram();
+            SemanticAnalyzer semanticAnalyzer = new();
+            semanticAnalyzer.Analyze(program);
             TextEnvironment environment = new(input, output);
             AstEvaluator evaluator = new(environment);
             return evaluator.Evaluate(program);
         }
-        catch (Exception ex) when (ex is LexerException
-            or InvalidOperationException
-            or ArithmeticException
-            or FormatException
-            or IOException
-            or UnauthorizedAccessException)
+        catch (LexerException ex)
+        {
+            error.WriteLine($"Lexical error: {ex.Message}");
+            return 1;
+        }
+        catch (ParserException ex)
+        {
+            error.WriteLine($"Syntax error: {ex.Message}");
+            return 1;
+        }
+        catch (SemanticException ex)
+        {
+            error.WriteLine($"Semantic error: {ex.Message}");
+            return 1;
+        }
+        catch (RuntimeException ex)
+        {
+            error.WriteLine($"Runtime error: {ex.Message}");
+            return 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             error.WriteLine(ex.Message);
             return 1;
